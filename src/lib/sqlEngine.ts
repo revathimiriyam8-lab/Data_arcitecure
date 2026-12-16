@@ -226,3 +226,118 @@ export function generateDDL(
       if (dialect === 'mysql') {
         const commentPart = includeComments && table.comment ? ` COMMENT='${table.comment.replace(/'/g, "''")}'` : '';
         stmt += ` ENGINE=InnoDB DEFAULT CHARSET=utf8mb4${commentPart}`;
+      }
+      stmt += ';';
+      parts.push(stmt);
+
+      if (dialect === 'postgresql' && includeComments) {
+        if (table.comment) {
+          parts.push(`COMMENT ON TABLE ${qTable} IS '${table.comment.replace(/'/g, "''")}';`);
+        }
+        for (const col of table.columns) {
+          if (col.comment) {
+            parts.push(
+              `COMMENT ON COLUMN ${qTable}.${quoteIdent(col.name, dialect)} IS '${col.comment.replace(/'/g, "''")}';`
+            );
+          }
+        }
+      }
+      parts.push('');
+    }
+  }
+
+  if (includeForeignKeysAsAlter && dialect !== 'sqlite' && relationships.length > 0) {
+    const alterLines: string[] = [];
+    for (const rel of relationships) {
+      const srcTable = tableMap.get(rel.sourceTableId);
+      const tgtTable = tableMap.get(rel.targetTableId);
+      const srcCol = srcTable?.columns.find((c) => c.id === rel.sourceColumnId);
+      const tgtCol = tgtTable?.columns.find((c) => c.id === rel.targetColumnId);
+      if (!srcTable || !tgtTable || !srcCol || !tgtCol) continue;
+
+      const cName = quoteIdent(rel.name || `fk_${tgtTable.name}_${srcTable.name}`, dialect);
+      if (dialect === 'sqlserver') {
+        alterLines.push(
+          `ALTER TABLE ${quoteIdent(tgtTable.name, dialect)} ADD CONSTRAINT ${cName} FOREIGN KEY (${quoteIdent(tgtCol.name, dialect)}) REFERENCES ${quoteIdent(srcTable.name, dialect)} (${quoteIdent(srcCol.name, dialect)}) ON DELETE ${rel.onDelete} ON UPDATE ${rel.onUpdate};`
+        );
+      } else {
+        alterLines.push(
+          `ALTER TABLE ${quoteIdent(tgtTable.name, dialect)} ADD CONSTRAINT ${cName} FOREIGN KEY (${quoteIdent(tgtCol.name, dialect)}) REFERENCES ${quoteIdent(srcTable.name, dialect)} (${quoteIdent(srcCol.name, dialect)}) ON DELETE ${rel.onDelete} ON UPDATE ${rel.onUpdate};`
+        );
+      }
+    }
+    if (alterLines.length > 0) {
+      parts.push('-- 3. Foreign Key Constraints (ALTER TABLE)');
+      parts.push(...alterLines, '');
+    }
+  } else if (includeForeignKeysAsAlter && dialect === 'sqlite' && relationships.length > 0) {
+    parts.push('-- Note: SQLite does not support ALTER TABLE ADD CONSTRAINT FOREIGN KEY; foreign keys were emitted inline above.', '');
+  }
+
+  if (includeIndexes) {
+    const indexLines: string[] = [];
+    for (const table of tables) {
+      for (const idx of table.indexes) {
+        const cols = idx.columnIds
+          .map((cid) => table.columns.find((c) => c.id === cid))
+          .filter((c): c is ColumnDef => Boolean(c));
+        if (cols.length === 0) continue;
+
+        const colList = cols.map((c) => quoteIdent(c.name, dialect)).join(', ');
+        const uniqueKw = idx.isUnique || idx.type === 'UNIQUE' ? 'UNIQUE ' : '';
+        const usingClause =
+          dialect === 'postgresql' && idx.type && idx.type !== 'UNIQUE' && idx.type !== 'BTREE'
+            ? ` USING ${idx.type}`
+            : '';
+        indexLines.push(
+          `CREATE ${uniqueKw}INDEX ${quoteIdent(idx.name, dialect)} ON ${quoteIdent(table.name, dialect)}${usingClause} (${colList});`
+        );
+      }
+    }
+    if (indexLines.length > 0) {
+      parts.push('-- 4. Index Definitions');
+      parts.push(...indexLines, '');
+    }
+  }
+
+  return parts.join('\n').trim() + '\n';
+}
+
+export function validateSchema(
+  tables: TableDef[],
+  relationships: RelationshipDef[],
+  dialect: SqlDialect
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const tableNames = new Map<string, string>();
+
+  for (const table of tables) {
+    const lowerName = table.name.trim().toLowerCase();
+    if (!lowerName) {
+      issues.push({
+        id: `val-empty-tname-${table.id}`,
+        severity: 'error',
+        code: 'EMPTY_TABLE_NAME',
+        message: 'A table has an empty name.',
+        tableId: table.id,
+      });
+    } else if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table.name.trim())) {
+      issues.push({
+        id: `val-bad-tname-${table.id}`,
+        severity: 'warning',
+        code: 'INVALID_IDENTIFIER',
+        message: `Table "${table.name}" contains characters outside standard SQL identifiers.`,
+        tableId: table.id,
+      });
+    }
+
+    if (tableNames.has(lowerName)) {
+      issues.push({
+        id: `val-dup-tname-${table.id}`,
+        severity: 'error',
+        code: 'DUPLICATE_TABLE',
+        message: `Duplicate table name "${table.name}".`,
+        tableId: table.id,
+      });
+    } else {
+      tableNames.set(lowerName, table.id);
