@@ -240,3 +240,124 @@ export function parseSqlDDL(sqlText: string): SqlParseResult {
       continue;
     }
 
+    // 3. CREATE [UNIQUE] INDEX
+    const idxMatch = stmt.match(
+      /^CREATE\s+(UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?(["`\[]?\w+["`\]]?)\s+ON\s+(?:["`\[]?\w+["`\]]?\.)?(["`\[]?\w+["`\]]?)(?:\s+USING\s+\w+)?\s*\(([^)]+)\)/i
+    );
+    if (idxMatch) {
+      pendingIndexes.push({
+        isUnique: Boolean(idxMatch[1]),
+        indexName: unquote(idxMatch[2]),
+        tableName: unquote(idxMatch[3]),
+        colNames: idxMatch[4].split(',').map((c) => unquote(c)),
+      });
+      continue;
+    }
+
+    if (!/^(DROP\s+TABLE|COMMENT\s+ON|IF\s+OBJECT_ID)/i.test(stmt)) {
+      warnings.push(`Ignored unsupported statement: "${stmt.slice(0, 50)}"`);
+    }
+  }
+
+  // Resolve pending relationships
+  const relationships: RelationshipDef[] = [];
+  for (const fk of pendingFks) {
+    const srcTable = tables.find((t) => t.name.toLowerCase() === fk.sourceTable.toLowerCase());
+    const tgtTable = tables.find((t) => t.name.toLowerCase() === fk.targetTable.toLowerCase());
+    const srcCol = srcTable?.columns.find((c) => c.name.toLowerCase() === fk.sourceCol.toLowerCase());
+    const tgtCol = tgtTable?.columns.find((c) => c.name.toLowerCase() === fk.targetCol.toLowerCase());
+    if (srcTable && tgtTable && srcCol && tgtCol) {
+      tgtCol.isForeignKey = true;
+      relationships.push({
+        id: generateId('rel'),
+        name: fk.name,
+        sourceTableId: srcTable.id,
+        sourceColumnId: srcCol.id,
+        targetTableId: tgtTable.id,
+        targetColumnId: tgtCol.id,
+        cardinality: tgtCol.isUnique ? '1:1' : '1:N',
+        onDelete: fk.onDelete,
+        onUpdate: fk.onUpdate,
+      });
+    } else {
+      warnings.push(`Could not resolve foreign key "${fk.name}" (${fk.targetTable}.${fk.targetCol} -> ${fk.sourceTable}.${fk.sourceCol}).`);
+    }
+  }
+
+  // Resolve pending indexes
+  for (const idx of pendingIndexes) {
+    const table = tables.find((t) => t.name.toLowerCase() === idx.tableName.toLowerCase());
+    if (!table) continue;
+    const colIds = idx.colNames
+      .map((cn) => table.columns.find((c) => c.name.toLowerCase() === cn.toLowerCase())?.id)
+      .filter((id): id is string => Boolean(id));
+    if (colIds.length > 0) {
+      table.indexes.push({
+        id: generateId('idx'),
+        name: idx.indexName,
+        columnIds: colIds,
+        type: idx.isUnique ? 'UNIQUE' : 'BTREE',
+        isUnique: idx.isUnique,
+      });
+    }
+  }
+
+  return { tables, relationships, warnings };
+}
+
+export function parseImportedProjectJson(rawJson: string, ownerId: string): SchemaProject {
+  let parsed: Partial<SchemaProject>;
+  try {
+    parsed = JSON.parse(rawJson) as Partial<SchemaProject>;
+  } catch {
+    throw new Error('Invalid JSON syntax. Verify the file is valid JSON.');
+  }
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.tables)) {
+    throw new Error('Invalid JSON schema file: missing "tables" array.');
+  }
+
+  const now = new Date().toISOString();
+  const validDialects: SqlDialect[] = ['postgresql', 'mysql', 'sqlite', 'sqlserver'];
+  const dialect: SqlDialect = validDialects.includes(parsed.dialect as SqlDialect)
+    ? (parsed.dialect as SqlDialect)
+    : 'postgresql';
+
+  const tables: TableDef[] = parsed.tables.map((t, i) => ({
+    id: t.id || generateId('tbl'),
+    name: t.name || `table_${i + 1}`,
+    schemaName: t.schemaName,
+    comment: t.comment,
+    accent: t.accent || 'emerald',
+    position: t.position && typeof t.position.x === 'number' ? t.position : { x: 80 + (i % 3) * 350, y: 80 + Math.floor(i / 3) * 300 },
+    columns: Array.isArray(t.columns) ? t.columns : [],
+    indexes: Array.isArray(t.indexes) ? t.indexes : [],
+  }));
+
+  const relationships: RelationshipDef[] = Array.isArray(parsed.relationships) ? parsed.relationships : [];
+  const namingConvention: NamingConventionConfig = parsed.namingConvention
+    ? { ...DEFAULT_NAMING_CONVENTION, ...parsed.namingConvention }
+    : { ...DEFAULT_NAMING_CONVENTION };
+
+  return {
+    id: generateId('proj'),
+    ownerId,
+    name: parsed.name ? `${parsed.name} (Imported)` : 'Imported Schema Project',
+    description: parsed.description || 'Imported from JSON schema export.',
+    folderId: null,
+    isFavorite: false,
+    dialect,
+    tables,
+    relationships,
+    namingConvention,
+    versions: Array.isArray(parsed.versions) ? parsed.versions : [],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export interface WorkspaceBackupPayload {
+  format: 'dataarchitect-workspace-backup';
+  version: 1;
+  exportedAt: string;
+  folders: SchemaFolder[];
+  projects: SchemaProject[];
