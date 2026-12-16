@@ -714,3 +714,123 @@ export function PropertiesPanel({
             className="lg:hidden p-1.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="p-4 space-y-5 text-xs">
+        <button
+          type="button"
+          onClick={onAddTable}
+          className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          New Entity Table
+        </button>
+
+        {tables.length >= 2 && (
+          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2.5">
+            <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+              <Link2 className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Connect Relationship</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-slate-500 mb-0.5">Parent Table</label>
+                <select
+                  value={effectiveSource}
+                  onChange={(e) => setRelSourceId(e.target.value)}
+                  className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                >
+                  {tables.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-500 mb-0.5">Child Table</label>
+                <select
+                  value={effectiveTarget}
+                  onChange={(e) => setRelTargetId(e.target.value)}
+                  className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                >
+                  {tables.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Relationship cardinality"
+                value={relCardinality}
+                onChange={(e) => setRelCardinality(e.target.value as Cardinality)}
+                className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+              >
+                <option value="1:N">1:N</option>
+                <option value="1:1">1:1</option>
+                <option value="M:N">M:N</option>
+              </select>
+              <button
+                type="button"
+                disabled={!effectiveSource || !effectiveTarget || effectiveSource === effectiveTarget}
+                onClick={() => onCreateRelationship(effectiveSource, effectiveTarget, relCardinality)}
+                className="flex-1 py-1 px-2.5 rounded bg-slate-900 dark:bg-emerald-600 text-white font-medium disabled:opacity-40 cursor-pointer"
+              >
+                Link Foreign Key
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div>
+          <h4 className="font-semibold text-slate-800 dark:text-slate-200 mb-2">
+            Structural Diagnostics ({validationIssues.length})
+          </h4>
+          {validationIssues.length === 0 ? (
+            <div className="p-3 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300">
+              No structural schema errors or warnings detected.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {validationIssues.map((issue) => (
+                <button
+                  key={issue.id}
+                  type="button"
+                  onClick={() => {
+                    if (issue.tableId) onSelectTable(issue.tableId);
+                    else if (issue.relationshipId) onSelectRelationship(issue.relationshipId);
+                  }}
+                  className="w-full text-left p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-emerald-400 transition-colors flex items-start gap-2 cursor-pointer"
+                >
+                  {issue.severity === 'error' ? (
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  ) : issue.severity === 'warning' ? (
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <p className="font-mono text-[10px] font-semibold text-slate-500">{issue.code}</p>
+                    <p className="text-slate-700 dark:text-slate-300 leading-snug">{issue.message}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1 text-[11px] text-slate-500">
+          <p className="font-semibold text-slate-700 dark:text-slate-300">Studio Shortcuts</p>
+          <p>Undo: Ctrl/Cmd + Z</p>
+          <p>Redo: Ctrl/Cmd + Y or Ctrl/Cmd + Shift + Z</p>
+          <p>Connect FK: Drag right handle → left handle or use Connect Relationship above</p>
+        </div>
+      </div>
+    </aside>
+  );
+}
