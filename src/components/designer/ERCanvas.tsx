@@ -112,3 +112,117 @@ function EntityTableNode({ data }: NodeProps) {
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                <span>{col.length ? `${col.dataType}(${col.length})` : col.dataType}</span>
+                {col.isUnique && !col.isPrimaryKey && (
+                  <span className="text-sky-600 dark:text-sky-400 font-semibold">UQ</span>
+                )}
+                {col.isNullable && <span className="text-slate-400">?</span>}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {table.indexes.length > 0 && (
+        <div className="px-3 py-1.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 rounded-b-[7px] text-[10px] font-mono text-slate-500 flex items-center justify-between">
+          <span>Indexes</span>
+          <span className="tabular-nums">{table.indexes.length}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const nodeTypes = { entityTable: EntityTableNode };
+
+function CanvasInner({
+  tables,
+  relationships,
+  selectedTableId,
+  selectedRelationshipId,
+  onSelectTable,
+  onSelectRelationship,
+  onUpdateTablePosition,
+  onAutoAlignTables,
+  onAddTable,
+  onConnectTables,
+}: ERCanvasProps) {
+  const { fitView } = useReactFlow();
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [showMinimap, setShowMinimap] = useState(true);
+
+  const flowNodes: Node[] = useMemo(
+    () =>
+      tables.map((t) => ({
+        id: t.id,
+        type: 'entityTable',
+        position: t.position,
+        selected: t.id === selectedTableId,
+        data: {
+          table: t,
+          isSelected: t.id === selectedTableId,
+        },
+      })),
+    [tables, selectedTableId]
+  );
+
+  const flowEdges: Edge[] = useMemo(
+    () =>
+      relationships.map((r) => {
+        const isSel = r.id === selectedRelationshipId;
+        return {
+          id: r.id,
+          source: r.sourceTableId,
+          target: r.targetTableId,
+          label: `${r.cardinality} · ${r.onDelete}`,
+          type: 'smoothstep',
+          selected: isSel,
+          style: {
+            stroke: isSel ? '#059669' : '#64748b',
+            strokeWidth: isSel ? 2.5 : 1.75,
+          },
+          labelStyle: {
+            fill: isSel ? '#065f46' : '#0f172a',
+            fontSize: 10,
+            fontWeight: 600,
+            fontFamily: 'JetBrains Mono',
+          },
+          labelBgStyle: {
+            fill: isSel ? '#d1fae5' : '#f8fafc',
+            stroke: isSel ? '#10b981' : '#cbd5e1',
+            strokeWidth: 1,
+          },
+          labelBgPadding: [5, 3] as [number, number],
+          labelBgBorderRadius: 4,
+        };
+      }),
+    [relationships, selectedRelationshipId]
+  );
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(flowNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(flowEdges);
+
+  useEffect(() => {
+    setNodes(flowNodes);
+  }, [flowNodes, setNodes]);
+
+  useEffect(() => {
+    setEdges(flowEdges);
+  }, [flowEdges, setEdges]);
+
+  const handleConnect = useCallback(
+    (connection: Connection) => {
+      if (connection.source && connection.target && connection.source !== connection.target) {
+        onConnectTables(connection.source, connection.target);
+      }
+    },
+    [onConnectTables]
+  );
+
+  return (
+    <div className="relative w-full h-full bg-slate-50 dark:bg-slate-950">
+      {/* Floating Canvas Toolbar */}
+      <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 shadow-sm backdrop-blur-xs">
+        <button
+          type="button"
+          onClick={onAddTable}
