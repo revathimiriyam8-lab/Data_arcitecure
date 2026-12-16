@@ -226,3 +226,118 @@ function CanvasInner({
         <button
           type="button"
           onClick={onAddTable}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer whitespace-nowrap"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Add Table
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onAutoAlignTables();
+            setTimeout(() => fitView({ padding: 0.15, duration: 250 }), 40);
+          }}
+          title="Auto-align tables in grid"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
+        >
+          <LayoutGrid className="w-3.5 h-3.5" />
+          Align Grid
+        </button>
+
+        <button
+          type="button"
+          onClick={() => fitView({ padding: 0.18, duration: 250 })}
+          title="Fit diagram to viewport"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+          Fit View
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSnapToGrid((v) => !v)}
+          title="Toggle snap to 20px grid"
+          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-xs font-medium cursor-pointer whitespace-nowrap ${
+            snapToGrid
+              ? 'border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <Grid className="w-3.5 h-3.5" />
+          Snap
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowMinimap((v) => !v)}
+          title="Toggle minimap"
+          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-xs font-medium cursor-pointer whitespace-nowrap ${
+            showMinimap
+              ? 'border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+              : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <MapIcon className="w-3.5 h-3.5" />
+          Map
+        </button>
+      </div>
+
+      <div className="absolute bottom-3 left-3 z-10 px-2.5 py-1 rounded bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 pointer-events-none">
+        Drag from right handle to left handle to connect a foreign-key relationship
+      </div>
+
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={handleConnect}
+        snapToGrid={snapToGrid}
+        snapGrid={[20, 20]}
+        onNodeClick={(_, node) => {
+          onSelectRelationship(null);
+          onSelectTable(node.id);
+        }}
+        onEdgeClick={(_, edge) => {
+          onSelectTable(null);
+          onSelectRelationship(edge.id);
+        }}
+        onPaneClick={() => {
+          onSelectTable(null);
+          onSelectRelationship(null);
+        }}
+        onNodeDragStop={(_, node) => {
+          onUpdateTablePosition(node.id, {
+            x: Math.round(node.position.x),
+            y: Math.round(node.position.y),
+          });
+        }}
+        fitView
+        fitViewOptions={{ padding: 0.2 }}
+        proOptions={{ hideAttribution: true }}
+        minZoom={0.25}
+        maxZoom={2}
+      >
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#94a3b8" />
+        <Controls />
+        {showMinimap && (
+          <MiniMap
+            nodeColor={(n) => (n.selected ? '#10b981' : '#334155')}
+            maskColor="rgba(15, 23, 42, 0.12)"
+          />
+        )}
+      </ReactFlow>
+    </div>
+  );
+}
+
+export function ERCanvas(props: ERCanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <CanvasInner {...props} />
+    </ReactFlowProvider>
+  );
+}
