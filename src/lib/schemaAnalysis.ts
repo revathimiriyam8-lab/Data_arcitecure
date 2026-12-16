@@ -464,3 +464,119 @@ export function auditNamingConventions(
         }
       }
     }
+
+    for (const idx of table.indexes) {
+      const prefix = idx.isUnique ? config.uniquePrefix : config.indexPrefix;
+      if (prefix && !idx.name.startsWith(prefix)) {
+        violations.push({
+          id: `nv-idx-${idx.id}`,
+          targetType: 'index',
+          tableId: table.id,
+          indexId: idx.id,
+          currentName: idx.name,
+          suggestedName: `${prefix}${idx.name.replace(/^(idx_|uq_)/, '')}`,
+          rule: `Index should start with "${prefix}"`,
+        });
+      }
+    }
+  }
+
+  return violations;
+}
+
+// 5. DOCUMENTATION & DATA DICTIONARY GENERATORS
+export function generateSchemaMarkdown(
+  projectName: string,
+  description: string,
+  dialect: SqlDialect,
+  tables: TableDef[],
+  relationships: RelationshipDef[]
+): string {
+  const lines: string[] = [
+    `# ${projectName}`,
+    '',
+    description || 'Database architecture specification.',
+    '',
+    `- **Target Dialect:** ${dialect.toUpperCase()}`,
+    `- **Entities:** ${tables.length}`,
+    `- **Relationships:** ${relationships.length}`,
+    `- **Generated:** ${new Date().toISOString().split('T')[0]}`,
+    '',
+    '## Entity-Relationship Summary',
+    '',
+  ];
+
+  const tableMap = new Map(tables.map((t) => [t.id, t]));
+  if (relationships.length === 0) {
+    lines.push('_No foreign-key relationships defined._', '');
+  } else {
+    lines.push('| Constraint | Parent (Source) | Child (Target) | Cardinality | On Delete | On Update |');
+    lines.push('| --- | --- | --- | --- | --- | --- |');
+    for (const r of relationships) {
+      const src = tableMap.get(r.sourceTableId);
+      const tgt = tableMap.get(r.targetTableId);
+      const sc = src?.columns.find((c) => c.id === r.sourceColumnId);
+      const tc = tgt?.columns.find((c) => c.id === r.targetColumnId);
+      lines.push(
+        `| \`${r.name}\` | \`${src?.name}.${sc?.name}\` | \`${tgt?.name}.${tc?.name}\` | ${r.cardinality} | ${r.onDelete} | ${r.onUpdate} |`
+      );
+    }
+    lines.push('');
+  }
+
+  lines.push('## Table Specifications', '');
+  for (const table of tables) {
+    lines.push(`### \`${table.name}\``);
+    if (table.comment) lines.push('', table.comment);
+    lines.push('');
+    lines.push('| Column | Type | Keys | Nullable | Default | Description |');
+    lines.push('| --- | --- | --- | --- | --- | --- |');
+    for (const col of table.columns) {
+      const keys = [col.isPrimaryKey ? 'PK' : '', col.isForeignKey ? 'FK' : '', col.isUnique ? 'UQ' : '']
+        .filter(Boolean)
+        .join(', ');
+      const typeStr = col.length ? `${col.dataType}(${col.length})` : col.dataType;
+      lines.push(
+        `| \`${col.name}\` | \`${typeStr}\` | ${keys || '—'} | ${col.isNullable ? 'YES' : 'NO'} | ${col.defaultValue ? `\`${col.defaultValue}\`` : '—'} | ${col.comment || '—'} |`
+      );
+    }
+    if (table.indexes.length > 0) {
+      lines.push('');
+      lines.push('**Indexes:**');
+      for (const idx of table.indexes) {
+        const colNames = idx.columnIds
+          .map((id) => table.columns.find((c) => c.id === id)?.name)
+          .filter(Boolean)
+          .join(', ');
+        lines.push(`- \`${idx.name}\` (${idx.type}): \`(${colNames})\``);
+      }
+    }
+    lines.push('');
+  }
+
+  return lines.join('\n');
+}
+
+export function generateDataDictionaryCSV(tables: TableDef[]): string {
+  const header = ['Table', 'Column', 'DataType', 'Length', 'PK', 'FK', 'Unique', 'Nullable', 'Default', 'Description'];
+  const rows = [header.join(',')];
+  const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
+
+  for (const t of tables) {
+    for (const c of t.columns) {
+      rows.push(
+        [
+          esc(t.name),
+          esc(c.name),
+          esc(c.dataType),
+          esc(c.length || ''),
+          c.isPrimaryKey ? 'YES' : 'NO',
+          c.isForeignKey ? 'YES' : 'NO',
+          c.isUnique ? 'YES' : 'NO',
+          c.isNullable ? 'YES' : 'NO',
+          esc(c.defaultValue || ''),
+          esc(c.comment || ''),
+        ].join(',')
+      );
+    }
+  }
