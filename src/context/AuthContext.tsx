@@ -175,3 +175,92 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const existing = await getUserByEmail(cleanEmail);
     if (existing) {
+      throw new Error('A local account with this email already exists in this browser.');
+    }
+
+    const now = new Date().toISOString();
+    const newUser: LocalUser = {
+      id: generateId('usr'),
+      name: cleanName,
+      email: cleanEmail,
+      passwordHash: await hashPassword(input.password),
+      role: 'Data Architect',
+      organization: input.organization.trim() || 'Independent Studio',
+      defaultDialect: input.defaultDialect || 'postgresql',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await saveUser(newUser);
+    const nextSession = localSessionStorage.setSession(newUser.id);
+    await seedStarterWorkspaceForUser(newUser.id, newUser.defaultDialect);
+    setSessionExpiredMessage(null);
+    setSession(nextSession);
+    setUser(newUser);
+  };
+
+  const logout = () => {
+    localSessionStorage.clearSession();
+    setSessionExpiredMessage(null);
+    setSession(null);
+    setUser(null);
+  };
+
+  const renewSession = () => {
+    if (!user) return;
+    const nextSession = localSessionStorage.setSession(user.id);
+    setSession(nextSession);
+  };
+
+  const updateProfile = async (input: UpdateProfileInput) => {
+    if (!user) return;
+    if (input.name.trim().length < 2) {
+      throw new Error('Name must be at least 2 characters.');
+    }
+    let nextHash = user.passwordHash;
+    if (input.newPassword && input.newPassword.length > 0) {
+      if (input.newPassword.length < 8) {
+        throw new Error('New password must be at least 8 characters.');
+      }
+      nextHash = await hashPassword(input.newPassword);
+    }
+
+    const updated: LocalUser = {
+      ...user,
+      name: input.name.trim(),
+      organization: input.organization.trim() || user.organization,
+      role: input.role.trim() || user.role,
+      defaultDialect: input.defaultDialect,
+      passwordHash: nextHash,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveUser(updated);
+    setUser(updated);
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        isLoading,
+        sessionExpiredMessage,
+        clearSessionExpiredMessage,
+        login,
+        loginDemo,
+        register,
+        logout,
+        renewSession,
+        updateProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}
