@@ -125,3 +125,131 @@ async function idbPut<T extends { id: string }>(storeName: string, item: T): Pro
   } catch {
     const items = lsRead<T>(storeName);
     const idx = items.findIndex((x) => x.id === item.id);
+    if (idx >= 0) items[idx] = item;
+    else items.push(item);
+    lsWrite(storeName, items);
+  }
+}
+
+async function idbDelete(storeName: string, id: string): Promise<void> {
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    const items = lsRead<{ id: string }>(storeName).filter((x) => x.id !== id);
+    lsWrite(storeName, items);
+  }
+}
+
+export const localSessionStorage = {
+  inspectSession(): { session: AuthSession | null; expired: boolean } {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return { session: null, expired: false };
+      const parsed = JSON.parse(raw) as AuthSession;
+      if (!parsed.expiresAt || new Date(parsed.expiresAt).getTime() <= Date.now()) {
+        localStorage.removeItem(SESSION_KEY);
+        return { session: null, expired: true };
+      }
+      return { session: parsed, expired: false };
+    } catch {
+      localStorage.removeItem(SESSION_KEY);
+      return { session: null, expired: false };
+    }
+  },
+  getSession(): AuthSession | null {
+    return this.inspectSession().session;
+  },
+  setSession(userId: string, ttlMs = 7 * 24 * 60 * 60 * 1000): AuthSession {
+    const session: AuthSession = {
+      token: generateId('sess'),
+      userId,
+      expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    return session;
+  },
+  clearSession(): void {
+    localStorage.removeItem(SESSION_KEY);
+  },
+  getTheme(): 'light' | 'dark' {
+    try {
+      const v = localStorage.getItem(THEME_KEY);
+      return v === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  },
+  setTheme(theme: 'light' | 'dark'): void {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  },
+};
+
+export async function getAllUsers(): Promise<LocalUser[]> {
+  return idbGetAll<LocalUser>(STORES.users);
+}
+
+export async function getUserById(id: string): Promise<LocalUser | null> {
+  const users = await getAllUsers();
+  return users.find((u) => u.id === id) || null;
+}
+
+export async function getUserByEmail(email: string): Promise<LocalUser | null> {
+  const normalized = email.trim().toLowerCase();
+  const users = await getAllUsers();
+  return users.find((u) => u.email.toLowerCase() === normalized) || null;
+}
+
+export async function saveUser(user: LocalUser): Promise<void> {
+  await idbPut(STORES.users, user);
+}
+
+export async function seedStarterWorkspaceForUser(userId: string, preferredDialect: SqlDialect = 'postgresql'): Promise<void> {
+  const existing = await getProjectsByOwner(userId);
+  if (existing.length > 0) return;
+
+  const now = new Date().toISOString();
+  const folderCore: SchemaFolder = {
+    id: generateId('fld'),
+    ownerId: userId,
+    name: 'Core Platform',
+    createdAt: now,
+  };
+  const folderFinance: SchemaFolder = {
+    id: generateId('fld'),
+    ownerId: userId,
+    name: 'Billing & Ledger',
+    createdAt: now,
+  };
+  await idbPut(STORES.folders, folderCore);
+  await idbPut(STORES.folders, folderFinance);
+
+  const tplEcom = SCHEMA_TEMPLATES[0];
+  const tplBilling = SCHEMA_TEMPLATES[1];
+
+  const p1: SchemaProject = {
+    id: generateId('proj'),
+    ownerId: userId,
+    name: 'Commerce Platform Schema',
+    description: tplEcom.description,
+    folderId: folderCore.id,
+    isFavorite: true,
+    dialect: preferredDialect,
+    tables: structuredClone(tplEcom.tables),
+    relationships: structuredClone(tplEcom.relationships),
+    namingConvention: { ...DEFAULT_NAMING_CONVENTION },
+    versions: [
+      {
+        id: generateId('ver'),
+        label: 'v1.0.0 Initial Architecture',
+        note: 'Starter schema with customers, orders, products, order_items, and payments.',
+        createdAt: now,
