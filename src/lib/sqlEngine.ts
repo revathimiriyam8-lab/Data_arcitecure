@@ -455,3 +455,118 @@ export function validateSchema(
 }
 
 export function validateSqlScript(sqlText: string, dialect: SqlDialect): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const trimmed = sqlText.trim();
+  if (!trimmed) {
+    issues.push({
+      id: 'sql-empty',
+      severity: 'warning',
+      code: 'EMPTY_SCRIPT',
+      message: 'SQL script is empty.',
+      line: 1,
+    });
+    return issues;
+  }
+
+  // Check balanced parentheses and quotes across non-comment text
+  let parenDepth = 0;
+  let inSingleQuote = false;
+  let line = 1;
+  const lines = sqlText.split('\n');
+
+  for (let li = 0; li < lines.length; li++) {
+    const rawLine = lines[li];
+    const stripped = rawLine.replace(/--.*$/, '');
+    for (let ci = 0; ci < stripped.length; ci++) {
+      const ch = stripped[ci];
+      if (ch === "'" && stripped[ci - 1] !== '\\') {
+        inSingleQuote = !inSingleQuote;
+      } else if (!inSingleQuote) {
+        if (ch === '(') parenDepth++;
+        if (ch === ')') parenDepth--;
+        if (parenDepth < 0) {
+          issues.push({
+            id: `sql-paren-neg-${li}`,
+            severity: 'error',
+            code: 'UNEXPECTED_PAREN',
+            message: `Line ${li + 1}: Unexpected closing parenthesis ")".`,
+            line: li + 1,
+          });
+          parenDepth = 0;
+        }
+      }
+    }
+    line = li + 1;
+  }
+
+  if (inSingleQuote) {
+    issues.push({
+      id: 'sql-unclosed-quote',
+      severity: 'error',
+      code: 'UNCLOSED_STRING',
+      message: 'Unclosed single-quoted string literal detected.',
+      line,
+    });
+  }
+
+  if (parenDepth > 0) {
+    issues.push({
+      id: 'sql-unclosed-paren',
+      severity: 'error',
+      code: 'UNCLOSED_PAREN',
+      message: `${parenDepth} unclosed opening parenthesis "(" detected.`,
+      line,
+    });
+  }
+
+  // Statement-level validation for supported DDL features
+  const cleaned = sqlText
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/--.*$/gm, '');
+  const statements = cleaned
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (statements.length === 0) {
+    issues.push({
+      id: 'sql-no-stmts',
+      severity: 'info',
+      code: 'COMMENTS_ONLY',
+      message: 'Script contains only comments.',
+    });
+    return issues;
+  }
+
+  const supportedHead = /^(CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX)|ALTER\s+TABLE|DROP\s+TABLE|COMMENT\s+ON|IF\s+OBJECT_ID|INSERT\s+INTO)/i;
+
+  statements.forEach((stmt, idx) => {
+    if (!supportedHead.test(stmt)) {
+      issues.push({
+        id: `sql-unsupported-${idx}`,
+        severity: 'warning',
+        code: 'UNRECOGNIZED_DDL',
+        message: `Statement #${idx + 1} ("${stmt.slice(0, 32)}...") is outside supported DDL syntax (CREATE/ALTER/DROP/INDEX/COMMENT).`,
+      });
+    }
+    if (dialect === 'sqlite' && /^ALTER\s+TABLE\s+[\s\S]*ADD\s+CONSTRAINT[\s\S]*FOREIGN\s+KEY/i.test(stmt)) {
+      issues.push({
+        id: `sql-sqlite-alter-fk-${idx}`,
+        severity: 'error',
+        code: 'SQLITE_UNSUPPORTED_ALTER_FK',
+        message: `Statement #${idx + 1}: SQLite does not support ALTER TABLE ADD CONSTRAINT FOREIGN KEY.`,
+      });
+    }
+  });
+
+  if (!trimmed.endsWith(';') && !trimmed.endsWith('\n') && statements.length > 0) {
+    issues.push({
+      id: 'sql-missing-semi',
+      severity: 'info',
+      code: 'TRAILING_SEMICOLON',
+      message: 'Consider ending the final SQL statement with a semicolon ";".',
+    });
+  }
+
+  return issues;
+}
