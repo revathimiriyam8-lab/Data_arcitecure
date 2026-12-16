@@ -361,3 +361,125 @@ export interface WorkspaceBackupPayload {
   exportedAt: string;
   folders: SchemaFolder[];
   projects: SchemaProject[];
+  activities: ActivityItem[];
+  exports: ExportRecord[];
+}
+
+export function parseWorkspaceBackupJson(
+  rawJson: string,
+  targetOwnerId: string
+): WorkspaceBackupPayload {
+  let parsed: Partial<WorkspaceBackupPayload>;
+  try {
+    parsed = JSON.parse(rawJson) as Partial<WorkspaceBackupPayload>;
+  } catch {
+    throw new Error('Invalid backup file: malformed JSON.');
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid backup file: expected JSON object.');
+  }
+
+  // Allow either full workspace backup OR single SchemaProject wrapped gracefully? No, validate workspace format clearly
+  if (parsed.format !== 'dataarchitect-workspace-backup' || !Array.isArray(parsed.projects)) {
+    throw new Error(
+      'Unrecognized backup format. Select a DataArchitect workspace backup JSON file (format: "dataarchitect-workspace-backup").'
+    );
+  }
+
+  const now = new Date().toISOString();
+  const validDialects: SqlDialect[] = ['postgresql', 'mysql', 'sqlite', 'sqlserver'];
+
+  const folderIdMap = new Map<string, string>();
+  const folders: SchemaFolder[] = (Array.isArray(parsed.folders) ? parsed.folders : [])
+    .filter((f) => f && typeof f.name === 'string' && f.name.trim())
+    .map((f) => {
+      const nextId = generateId('fld');
+      if (f.id) folderIdMap.set(f.id, nextId);
+      return {
+        id: nextId,
+        ownerId: targetOwnerId,
+        name: f.name.trim(),
+        createdAt: f.createdAt || now,
+      };
+    });
+
+  const projectIdMap = new Map<string, string>();
+  const projects: SchemaProject[] = parsed.projects
+    .filter((p) => p && Array.isArray(p.tables))
+    .map((p, idx) => {
+      const nextId = generateId('proj');
+      if (p.id) projectIdMap.set(p.id, nextId);
+      const dialect: SqlDialect = validDialects.includes(p.dialect as SqlDialect)
+        ? (p.dialect as SqlDialect)
+        : 'postgresql';
+      return {
+        id: nextId,
+        ownerId: targetOwnerId,
+        name: (p.name && p.name.trim()) || `Restored Schema ${idx + 1}`,
+        description: p.description || 'Restored from workspace backup.',
+        folderId: p.folderId ? folderIdMap.get(p.folderId) || null : null,
+        isFavorite: Boolean(p.isFavorite),
+        dialect,
+        tables: p.tables.map((t, ti) => ({
+          id: t.id || generateId('tbl'),
+          name: t.name || `table_${ti + 1}`,
+          schemaName: t.schemaName,
+          comment: t.comment,
+          accent: t.accent || 'emerald',
+          position:
+            t.position && typeof t.position.x === 'number'
+              ? t.position
+              : { x: 80 + (ti % 3) * 350, y: 80 + Math.floor(ti / 3) * 300 },
+          columns: Array.isArray(t.columns) ? t.columns : [],
+          indexes: Array.isArray(t.indexes) ? t.indexes : [],
+        })),
+        relationships: Array.isArray(p.relationships) ? p.relationships : [],
+        namingConvention: p.namingConvention
+          ? { ...DEFAULT_NAMING_CONVENTION, ...p.namingConvention }
+          : { ...DEFAULT_NAMING_CONVENTION },
+        versions: Array.isArray(p.versions) ? p.versions : [],
+        createdAt: p.createdAt || now,
+        updatedAt: now,
+      };
+    });
+
+  const activities: ActivityItem[] = (Array.isArray(parsed.activities) ? parsed.activities : [])
+    .slice(0, 40)
+    .map((a) => ({
+      id: generateId('act'),
+      userId: targetOwnerId,
+      projectId: a.projectId ? projectIdMap.get(a.projectId) || a.projectId : 'workspace',
+      projectName: a.projectName || 'Workspace',
+      action: a.action || 'Restored event',
+      detail: a.detail || '',
+      timestamp: a.timestamp || now,
+    }));
+
+  const exports: ExportRecord[] = (Array.isArray(parsed.exports) ? parsed.exports : [])
+    .slice(0, 40)
+    .map((e) => ({
+      id: generateId('exp'),
+      userId: targetOwnerId,
+      projectId: e.projectId ? projectIdMap.get(e.projectId) || e.projectId : '',
+      projectName: e.projectName || 'Workspace',
+      format: e.format || 'SQL',
+      dialect: e.dialect || 'N/A',
+      sizeBytes: typeof e.sizeBytes === 'number' ? e.sizeBytes : 0,
+      contentPreview: e.contentPreview || '',
+      fullContent: e.fullContent || '',
+      fileName: e.fileName || 'export.txt',
+      timestamp: e.timestamp || now,
+    }));
+
+  return {
+    format: 'dataarchitect-workspace-backup',
+    version: 1,
+    exportedAt: parsed.exportedAt || now,
+    folders,
+    projects,
+    activities,
+    exports,
+  };
+}
+
