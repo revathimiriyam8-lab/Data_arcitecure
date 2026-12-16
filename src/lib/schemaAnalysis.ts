@@ -347,3 +347,120 @@ export function detectCycles(tables: TableDef[], relationships: RelationshipDef[
     list.push(r.targetTableId);
     adj.set(r.sourceTableId, list);
   });
+
+  const visited = new Set<string>();
+  const stack = new Set<string>();
+  const cycles: string[][] = [];
+  const tableName = (id: string) => tables.find((t) => t.id === id)?.name || id;
+
+  function dfs(node: string, path: string[]) {
+    visited.add(node);
+    stack.add(node);
+    for (const next of adj.get(node) || []) {
+      if (!visited.has(next)) {
+        dfs(next, [...path, next]);
+      } else if (stack.has(next)) {
+        const idx = path.indexOf(next);
+        if (idx >= 0) {
+          cycles.push(path.slice(idx).concat(next).map(tableName));
+        }
+      }
+    }
+    stack.delete(node);
+  }
+
+  for (const t of tables) {
+    if (!visited.has(t.id)) dfs(t.id, [t.id]);
+  }
+  return cycles;
+}
+
+// 4. NAMING CONVENTION CHECKER & AUTO-FIXER
+export function convertCase(input: string, style: CaseStyle): string {
+  const words = input
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[\s-]+/g, '_')
+    .split('_')
+    .map((w) => w.trim())
+    .filter(Boolean);
+
+  if (words.length === 0) return input;
+  if (style === 'snake_case') return words.map((w) => w.toLowerCase()).join('_');
+  if (style === 'PascalCase') return words.map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).join('');
+  return words
+    .map((w, i) => (i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
+    .join('');
+}
+
+export function isMatchingCase(input: string, style: CaseStyle): boolean {
+  return input === convertCase(input, style);
+}
+
+export interface NamingViolation {
+  id: string;
+  targetType: 'table' | 'column' | 'index';
+  tableId: string;
+  columnId?: string;
+  indexId?: string;
+  currentName: string;
+  suggestedName: string;
+  rule: string;
+}
+
+export function auditNamingConventions(
+  tables: TableDef[],
+  config: NamingConventionConfig
+): NamingViolation[] {
+  const violations: NamingViolation[] = [];
+
+  for (const table of tables) {
+    let expectedTable = convertCase(table.name, config.tableCase);
+    if (config.tablePlural === 'plural' && !expectedTable.endsWith('s')) {
+      expectedTable = `${expectedTable}s`;
+    } else if (config.tablePlural === 'singular' && expectedTable.endsWith('s') && expectedTable.length > 2) {
+      expectedTable = expectedTable.slice(0, -1);
+    }
+
+    if (table.name !== expectedTable) {
+      violations.push({
+        id: `nv-tbl-${table.id}`,
+        targetType: 'table',
+        tableId: table.id,
+        currentName: table.name,
+        suggestedName: expectedTable,
+        rule: `Table must be ${config.tableCase} (${config.tablePlural})`,
+      });
+    }
+
+    for (const col of table.columns) {
+      const converted = convertCase(col.name, config.columnCase);
+      if (col.name !== converted) {
+        violations.push({
+          id: `nv-col-${col.id}`,
+          targetType: 'column',
+          tableId: table.id,
+          columnId: col.id,
+          currentName: col.name,
+          suggestedName: converted,
+          rule: `Column must use ${config.columnCase}`,
+        });
+      } else if (col.isPrimaryKey && table.columns.filter((c) => c.isPrimaryKey).length === 1) {
+        const expectedPk =
+          config.pkPattern === 'id'
+            ? convertCase('id', config.columnCase)
+            : config.pkPattern === '{table}_id'
+            ? convertCase(`${table.name}_id`, config.columnCase)
+            : convertCase(`pk_${table.name}`, config.columnCase);
+        if (col.name !== expectedPk) {
+          violations.push({
+            id: `nv-pk-${col.id}`,
+            targetType: 'column',
+            tableId: table.id,
+            columnId: col.id,
+            currentName: col.name,
+            suggestedName: expectedPk,
+            rule: `Single Primary Key should follow pattern "${config.pkPattern}"`,
+          });
+        }
+      }
+    }
