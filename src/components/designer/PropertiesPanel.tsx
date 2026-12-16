@@ -595,3 +595,122 @@ export function PropertiesPanel({
                           onChange={(e) =>
                             updateIndex(index.id, {
                               type: e.target.value as IndexType,
+                              isUnique: e.target.value === 'UNIQUE' ? true : index.isUnique,
+                            })
+                          }
+                          className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                        >
+                          <option value="BTREE">BTREE</option>
+                          <option value="HASH">HASH</option>
+                          <option value="GIN">GIN</option>
+                          <option value="UNIQUE">UNIQUE</option>
+                        </select>
+                        <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={index.isUnique}
+                            onChange={(e) => updateIndex(index.id, { isUnique: e.target.checked })}
+                            className="accent-emerald-600"
+                          />
+                          Unique
+                        </label>
+                      </div>
+
+                      <div>
+                        <p className="text-[11px] text-slate-500 mb-1">Indexed Columns:</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {selectedTable.columns.map((col) => {
+                            const included = index.columnIds.includes(col.id);
+                            return (
+                              <button
+                                key={col.id}
+                                type="button"
+                                onClick={() => {
+                                  const nextIds = included
+                                    ? index.columnIds.filter((id) => id !== col.id)
+                                    : [...index.columnIds, col.id];
+                                  updateIndex(index.id, { columnIds: nextIds });
+                                }}
+                                className={`px-2 py-0.5 rounded border font-mono text-[11px] cursor-pointer ${
+                                  included
+                                    ? 'bg-emerald-600 border-emerald-500 text-white'
+                                    : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                                }`}
+                              >
+                                {col.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {tableTab === 'settings' && (
+            <div className="space-y-4 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Table Comment / Documentation
+                </label>
+                <textarea
+                  rows={3}
+                  value={selectedTable.comment || ''}
+                  onChange={(e) => onUpdateTable({ ...selectedTable, comment: e.target.value })}
+                  placeholder="Describe entity responsibility..."
+                  className="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Header Accent Color
+                </label>
+                <div className="flex items-center gap-2">
+                  {(['emerald', 'slate', 'sky', 'amber', 'rose'] as const).map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => onUpdateTable({ ...selectedTable, accent: color })}
+                      className={`px-2.5 py-1 rounded border text-[11px] capitalize cursor-pointer ${
+                        selectedTable.accent === color
+                          ? 'border-emerald-500 ring-2 ring-emerald-500/20 font-semibold'
+                          : 'border-slate-300 dark:border-slate-700'
+                      }`}
+                    >
+                      {color}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+    );
+  }
+
+  // 3. NO SELECTION: SCHEMA OVERVIEW, RELATIONSHIP BUILDER & VALIDATION PANEL
+  const effectiveSource = tables.some((t) => t.id === relSourceId) ? relSourceId : tables[0]?.id || '';
+  const effectiveTarget = tables.some((t) => t.id === relTargetId)
+    ? relTargetId
+    : tables[1]?.id || tables[0]?.id || '';
+
+  return (
+    <aside className="w-full lg:w-88 shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col h-full overflow-y-auto">
+      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Schema Inspector</h3>
+          <p className="text-[11px] text-slate-500">Select a table or edge to edit properties</p>
+        </div>
+        {onCloseMobile && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close inspector"
+            className="lg:hidden p-1.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
