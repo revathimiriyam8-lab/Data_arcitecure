@@ -341,3 +341,117 @@ export function validateSchema(
       });
     } else {
       tableNames.set(lowerName, table.id);
+    }
+
+    if (table.columns.length === 0) {
+      issues.push({
+        id: `val-no-cols-${table.id}`,
+        severity: 'error',
+        code: 'EMPTY_TABLE',
+        message: `Table "${table.name}" has no columns defined.`,
+        tableId: table.id,
+      });
+    }
+
+    const hasPk = table.columns.some((c) => c.isPrimaryKey);
+    if (!hasPk) {
+      issues.push({
+        id: `val-no-pk-${table.id}`,
+        severity: 'warning',
+        code: 'MISSING_PRIMARY_KEY',
+        message: `Table "${table.name}" has no Primary Key column.`,
+        tableId: table.id,
+      });
+    }
+
+    const colNames = new Set<string>();
+    for (const col of table.columns) {
+      const cLower = col.name.trim().toLowerCase();
+      if (!cLower) {
+        issues.push({
+          id: `val-empty-cname-${col.id}`,
+          severity: 'error',
+          code: 'EMPTY_COLUMN_NAME',
+          message: `Table "${table.name}" contains a column with an empty name.`,
+          tableId: table.id,
+          columnId: col.id,
+        });
+      } else if (colNames.has(cLower)) {
+        issues.push({
+          id: `val-dup-cname-${col.id}`,
+          severity: 'error',
+          code: 'DUPLICATE_COLUMN',
+          message: `Duplicate column "${col.name}" in table "${table.name}".`,
+          tableId: table.id,
+          columnId: col.id,
+        });
+      }
+      colNames.add(cLower);
+
+      if (col.isPrimaryKey && col.isNullable) {
+        issues.push({
+          id: `val-pk-null-${col.id}`,
+          severity: 'error',
+          code: 'NULLABLE_PRIMARY_KEY',
+          message: `Primary Key "${table.name}.${col.name}" cannot be nullable.`,
+          tableId: table.id,
+          columnId: col.id,
+        });
+      }
+
+      if (dialect === 'sqlite' && col.isAutoIncrement && !col.isPrimaryKey) {
+        issues.push({
+          id: `val-sqlite-ai-${col.id}`,
+          severity: 'warning',
+          code: 'SQLITE_AUTOINCREMENT_PK',
+          message: `SQLite AUTOINCREMENT requires "${table.name}.${col.name}" to be the single INTEGER PRIMARY KEY.`,
+          tableId: table.id,
+          columnId: col.id,
+        });
+      }
+    }
+  }
+
+  const tableMap = new Map(tables.map((t) => [t.id, t]));
+  for (const rel of relationships) {
+    const src = tableMap.get(rel.sourceTableId);
+    const tgt = tableMap.get(rel.targetTableId);
+    const srcCol = src?.columns.find((c) => c.id === rel.sourceColumnId);
+    const tgtCol = tgt?.columns.find((c) => c.id === rel.targetColumnId);
+
+    if (!src || !tgt || !srcCol || !tgtCol) {
+      issues.push({
+        id: `val-dangling-rel-${rel.id}`,
+        severity: 'error',
+        code: 'DANGLING_RELATIONSHIP',
+        message: `Relationship "${rel.name}" references a missing table or column.`,
+        relationshipId: rel.id,
+      });
+      continue;
+    }
+
+    if (srcCol.dataType.toUpperCase() !== tgtCol.dataType.toUpperCase()) {
+      issues.push({
+        id: `val-fk-type-${rel.id}`,
+        severity: 'warning',
+        code: 'FK_TYPE_MISMATCH',
+        message: `Type mismatch on "${rel.name}": ${src.name}.${srcCol.name} (${srcCol.dataType}) vs ${tgt.name}.${tgtCol.name} (${tgtCol.dataType}).`,
+        relationshipId: rel.id,
+      });
+    }
+
+    if (rel.cardinality === 'M:N') {
+      issues.push({
+        id: `val-mn-${rel.id}`,
+        severity: 'info',
+        code: 'LOGICAL_MANY_TO_MANY',
+        message: `Relationship "${rel.name}" (${src.name} ↔ ${tgt.name}) is M:N. Materialize a junction table before physical deployment.`,
+        relationshipId: rel.id,
+      });
+    }
+  }
+
+  return issues;
+}
+
+export function validateSqlScript(sqlText: string, dialect: SqlDialect): ValidationIssue[] {
