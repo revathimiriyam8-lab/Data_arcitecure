@@ -475,3 +475,123 @@ export function PropertiesPanel({
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
+
+                    <div className="grid grid-cols-12 gap-1.5">
+                      <select
+                        value={ALL_TYPES.includes(col.dataType.toUpperCase()) ? col.dataType.toUpperCase() : 'VARCHAR'}
+                        onChange={(e) => updateCol(col.id, { dataType: e.target.value })}
+                        className="col-span-7 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                      >
+                        {ALL_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={col.length || ''}
+                        onChange={(e) => updateCol(col.id, { length: e.target.value })}
+                        placeholder="len (e.g. 255)"
+                        className="col-span-5 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {(
+                        [
+                          { key: 'isPrimaryKey', label: 'PK', activeCls: 'bg-amber-500 text-white border-amber-500' },
+                          { key: 'isForeignKey', label: 'FK', activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+                          { key: 'isUnique', label: 'UQ', activeCls: 'bg-sky-600 text-white border-sky-600' },
+                          { key: 'isNullable', label: 'NULL', activeCls: 'bg-slate-700 text-white border-slate-700' },
+                          { key: 'isAutoIncrement', label: 'AI', activeCls: 'bg-indigo-600 text-white border-indigo-600' },
+                        ] as const
+                      ).map((flag) => {
+                        const checked = Boolean(col[flag.key]);
+                        return (
+                          <button
+                            key={flag.key}
+                            type="button"
+                            onClick={() => updateCol(col.id, { [flag.key]: !checked })}
+                            className={`px-2 py-0.5 rounded border font-mono text-[10px] font-semibold transition-colors cursor-pointer ${
+                              checked
+                                ? flag.activeCls
+                                : 'border-slate-300 dark:border-slate-700 text-slate-500 bg-white dark:bg-slate-900'
+                            }`}
+                          >
+                            {flag.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="text"
+                        value={col.defaultValue || ''}
+                        onChange={(e) => updateCol(col.id, { defaultValue: e.target.value })}
+                        placeholder="Default value"
+                        className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                      />
+                      <input
+                        type="text"
+                        value={col.comment || ''}
+                        onChange={(e) => updateCol(col.id, { comment: e.target.value })}
+                        placeholder="Column comment"
+                        className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {tableTab === 'indexes' && (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500">Index Definitions</span>
+                <button
+                  type="button"
+                  onClick={addIndex}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  Add Index
+                </button>
+              </div>
+
+              {selectedTable.indexes.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4 text-center">
+                  No secondary indexes defined on this table.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {selectedTable.indexes.map((index) => (
+                    <div
+                      key={index.id}
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 space-y-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={index.name}
+                          onChange={(e) => updateIndex(index.id, { name: e.target.value })}
+                          className="flex-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => deleteIndex(index.id)}
+                          aria-label="Delete index"
+                          className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={index.type}
+                          onChange={(e) =>
+                            updateIndex(index.id, {
+                              type: e.target.value as IndexType,
