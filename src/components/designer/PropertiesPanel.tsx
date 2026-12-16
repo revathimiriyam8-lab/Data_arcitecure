@@ -356,3 +356,122 @@ export function PropertiesPanel({
       <aside className="w-full lg:w-96 shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col h-full">
         <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
+            <label className="block text-[10px] font-medium text-slate-400">Table Name</label>
+            <input
+              type="text"
+              value={selectedTable.name}
+              onChange={(e) => onUpdateTable({ ...selectedTable, name: e.target.value })}
+              placeholder="table_name"
+              className="w-full font-mono text-sm font-semibold text-slate-900 dark:text-white bg-transparent border-b border-transparent hover:border-slate-300 focus:border-emerald-500 focus:outline-none py-0.5"
+            />
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onDuplicateTable(selectedTable.id)}
+              title="Duplicate table"
+              className="p-1.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onDeleteTable(selectedTable.id)}
+              title="Delete table"
+              className="p-1.5 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+            {onCloseMobile && (
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                aria-label="Close inspector"
+                className="lg:hidden p-1.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Sub-tabs */}
+        <div className="px-4 pt-2.5 pb-2 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1 bg-slate-50 dark:bg-slate-950/40">
+          {(
+            [
+              { id: 'columns', label: `Columns (${selectedTable.columns.length})` },
+              { id: 'indexes', label: `Indexes (${selectedTable.indexes.length})` },
+              { id: 'settings', label: 'Table Meta' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTableTab(t.id)}
+              className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                tableTab === t.id
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {tableTab === 'columns' && (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500">Column Definitions</span>
+                <button
+                  type="button"
+                  onClick={addColumn}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  Add Column
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {selectedTable.columns.map((col, idx) => (
+                  <div
+                    key={col.id}
+                    className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={col.name}
+                        onChange={(e) => updateCol(col.id, { name: e.target.value })}
+                        placeholder="column_name"
+                        className="flex-1 min-w-0 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs font-medium"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => moveCol(idx, -1)}
+                        disabled={idx === 0}
+                        aria-label="Move column up"
+                        className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveCol(idx, 1)}
+                        disabled={idx === selectedTable.columns.length - 1}
+                        aria-label="Move column down"
+                        className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteCol(col.id)}
+                        aria-label="Delete column"
+                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
