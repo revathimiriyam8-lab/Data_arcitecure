@@ -580,3 +580,120 @@ export function generateDataDictionaryCSV(tables: TableDef[]): string {
       );
     }
   }
+  return rows.join('\n');
+}
+
+// 6. SAMPLE DATA GENERATOR (WITH TOPOLOGICAL FK INTEGRITY)
+function sampleValueForColumn(col: ColumnDef, rowIdx: number): string | number | boolean {
+  const name = col.name.toLowerCase();
+  const type = col.dataType.toUpperCase();
+
+  if (type === 'UUID') {
+    const hex = (rowIdx + 1).toString(16).padStart(4, '0');
+    return `550e8400-e29b-41d4-a716-44665544${hex}`;
+  }
+  if (type === 'BOOLEAN') {
+    return rowIdx % 2 === 0;
+  }
+  if (col.isPrimaryKey && ['INT', 'BIGINT', 'SMALLINT', 'SERIAL', 'BIGSERIAL'].includes(type)) {
+    return rowIdx + 1;
+  }
+  if (name.includes('email')) return `user${rowIdx + 1}@example.org`;
+  if (name.includes('full_name') || name === 'name') {
+    const names = ['Elena Vance', 'Marcus Chen', 'Priya Nair', 'David Kowalski', 'Sofia Lindqvist', 'Noah Alvarez'];
+    return names[rowIdx % names.length];
+  }
+  if (name.includes('sku')) return `SKU-${1000 + rowIdx}`;
+  if (name.includes('mrn')) return `MRN-${80000 + rowIdx}`;
+  if (name.includes('currency')) return 'USD';
+  if (name.includes('status')) {
+    const statuses = ['active', 'pending', 'completed', 'scheduled'];
+    return statuses[rowIdx % statuses.length];
+  }
+  if (name.includes('tier')) return ['standard', 'pro', 'enterprise'][rowIdx % 3];
+  if (name.includes('provider')) return ['stripe', 'adyen', 'ach'][rowIdx % 3];
+  if (name.includes('direction')) return rowIdx % 2 === 0 ? 'DEBIT' : 'CREDIT';
+  if (['INT', 'BIGINT', 'SMALLINT'].includes(type)) return (rowIdx + 1) * 10;
+  if (['DECIMAL', 'NUMERIC', 'FLOAT', 'DOUBLE'].includes(type)) {
+    return Number(((rowIdx + 1) * 24.5).toFixed(2));
+  }
+  if (type === 'DATE') return `2026-03-${String((rowIdx % 28) + 1).padStart(2, '0')}`;
+  if (type.includes('TIME')) return `2026-03-${String((rowIdx % 28) + 1).padStart(2, '0')}T10:${String((rowIdx * 7) % 60).padStart(2, '0')}:00Z`;
+  if (type.includes('JSON')) return JSON.stringify({ seq: rowIdx + 1, active: true });
+  return `${col.name}_${rowIdx + 1}`;
+}
+
+export function generateSampleDataset(
+  tables: TableDef[],
+  relationships: RelationshipDef[],
+  rowCount: number,
+  dialect: SqlDialect
+): { byTable: Record<string, Array<Record<string, unknown>>>; sqlInserts: string } {
+  // Topological sort so parent tables generate PKs first
+  const sorted: TableDef[] = [];
+  const visited = new Set<string>();
+
+  function visit(t: TableDef) {
+    if (visited.has(t.id)) return;
+    visited.add(t.id);
+    const parentRels = relationships.filter((r) => r.targetTableId === t.id);
+    for (const rel of parentRels) {
+      const parent = tables.find((p) => p.id === rel.sourceTableId);
+      if (parent && parent.id !== t.id) visit(parent);
+    }
+    sorted.push(t);
+  }
+  tables.forEach(visit);
+
+  const byTable: Record<string, Array<Record<string, unknown>>> = {};
+
+  for (const table of sorted) {
+    const rows: Array<Record<string, unknown>> = [];
+    for (let r = 0; r < rowCount; r++) {
+      const row: Record<string, unknown> = {};
+      for (const col of table.columns) {
+        const fkRel = relationships.find(
+          (rel) => rel.targetTableId === table.id && rel.targetColumnId === col.id
+        );
+        if (fkRel) {
+          const parentTable = tables.find((p) => p.id === fkRel.sourceTableId);
+          const parentCol = parentTable?.columns.find((c) => c.id === fkRel.sourceColumnId);
+          const parentRows = parentTable ? byTable[parentTable.name] : undefined;
+          if (parentRows && parentRows.length > 0 && parentCol) {
+            const pickIdx = fkRel.cardinality === '1:1' ? r % parentRows.length : r % parentRows.length;
+            row[col.name] = parentRows[pickIdx][parentCol.name];
+            continue;
+          }
+        }
+        row[col.name] = sampleValueForColumn(col, r);
+      }
+      rows.push(row);
+    }
+    byTable[table.name] = rows;
+  }
+
+  const sqlLines: string[] = [
+    `-- Sample Seed Data (${dialect.toUpperCase()}, ${rowCount} rows/table)`,
+    '',
+  ];
+  for (const table of sorted) {
+    const rows = byTable[table.name] || [];
+    if (rows.length === 0 || table.columns.length === 0) continue;
+    const colNames = table.columns.map((c) => quoteIdent(c.name, dialect)).join(', ');
+    for (const row of rows) {
+      const vals = table.columns.map((c) => {
+        const v = row[c.name];
+        if (v === null || v === undefined) return 'NULL';
+        if (typeof v === 'boolean') {
+          return dialect === 'sqlite' || dialect === 'sqlserver' ? (v ? '1' : '0') : v ? 'TRUE' : 'FALSE';
+        }
+        if (typeof v === 'number') return String(v);
+        return `'${String(v).replace(/'/g, "''")}'`;
+      });
+      sqlLines.push(`INSERT INTO ${quoteIdent(table.name, dialect)} (${colNames}) VALUES (${vals.join(', ')});`);
+    }
+    sqlLines.push('');
+  }
+
+  return { byTable, sqlInserts: sqlLines.join('\n') };
+}
