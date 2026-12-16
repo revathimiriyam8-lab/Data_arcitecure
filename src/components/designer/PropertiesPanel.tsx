@@ -236,3 +236,123 @@ export function PropertiesPanel({
           )}
 
           <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">ON DELETE</label>
+              <select
+                value={selectedRel.onDelete}
+                onChange={(e) =>
+                  onUpdateRelationship({ ...selectedRel, onDelete: e.target.value as ReferentialAction })
+                }
+                className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+              >
+                <option value="RESTRICT">RESTRICT</option>
+                <option value="CASCADE">CASCADE</option>
+                <option value="SET NULL">SET NULL</option>
+                <option value="NO ACTION">NO ACTION</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">ON UPDATE</label>
+              <select
+                value={selectedRel.onUpdate}
+                onChange={(e) =>
+                  onUpdateRelationship({ ...selectedRel, onUpdate: e.target.value as ReferentialAction })
+                }
+                className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+              >
+                <option value="CASCADE">CASCADE</option>
+                <option value="RESTRICT">RESTRICT</option>
+                <option value="SET NULL">SET NULL</option>
+                <option value="NO ACTION">NO ACTION</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
+  // 2. TABLE PROPERTIES PANEL
+  if (selectedTable) {
+    const addColumn = () => {
+      const nextCol: ColumnDef = {
+        id: generateId('col'),
+        name: `column_${selectedTable.columns.length + 1}`,
+        dataType: 'VARCHAR',
+        length: '120',
+        isPrimaryKey: false,
+        isForeignKey: false,
+        isUnique: false,
+        isNullable: true,
+      };
+      onUpdateTable({
+        ...selectedTable,
+        columns: [...selectedTable.columns, nextCol],
+      });
+    };
+
+    const updateCol = (colId: string, patch: Partial<ColumnDef>) => {
+      onUpdateTable({
+        ...selectedTable,
+        columns: selectedTable.columns.map((c) => {
+          if (c.id !== colId) return c;
+          const merged = { ...c, ...patch };
+          if (merged.isPrimaryKey) merged.isNullable = false;
+          return merged;
+        }),
+      });
+    };
+
+    const moveCol = (index: number, dir: -1 | 1) => {
+      const target = index + dir;
+      if (target < 0 || target >= selectedTable.columns.length) return;
+      const next = [...selectedTable.columns];
+      const [item] = next.splice(index, 1);
+      next.splice(target, 0, item);
+      onUpdateTable({ ...selectedTable, columns: next });
+    };
+
+    const deleteCol = (colId: string) => {
+      onUpdateTable({
+        ...selectedTable,
+        columns: selectedTable.columns.filter((c) => c.id !== colId),
+        indexes: selectedTable.indexes.map((idx) => ({
+          ...idx,
+          columnIds: idx.columnIds.filter((id) => id !== colId),
+        })),
+      });
+    };
+
+    const addIndex = () => {
+      const firstCol = selectedTable.columns[0];
+      const nextIdx: IndexDef = {
+        id: generateId('idx'),
+        name: `idx_${selectedTable.name}_${firstCol ? firstCol.name : 'col'}`,
+        columnIds: firstCol ? [firstCol.id] : [],
+        type: 'BTREE',
+        isUnique: false,
+      };
+      onUpdateTable({
+        ...selectedTable,
+        indexes: [...selectedTable.indexes, nextIdx],
+      });
+    };
+
+    const updateIndex = (idxId: string, patch: Partial<IndexDef>) => {
+      onUpdateTable({
+        ...selectedTable,
+        indexes: selectedTable.indexes.map((i) => (i.id === idxId ? { ...i, ...patch } : i)),
+      });
+    };
+
+    const deleteIndex = (idxId: string) => {
+      onUpdateTable({
+        ...selectedTable,
+        indexes: selectedTable.indexes.filter((i) => i.id !== idxId),
+      });
+    };
+
+    return (
+      <aside className="w-full lg:w-96 shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col h-full">
+        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
