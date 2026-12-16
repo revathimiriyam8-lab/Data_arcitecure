@@ -253,3 +253,131 @@ export async function seedStarterWorkspaceForUser(userId: string, preferredDiale
         label: 'v1.0.0 Initial Architecture',
         note: 'Starter schema with customers, orders, products, order_items, and payments.',
         createdAt: now,
+        tables: structuredClone(tplEcom.tables),
+        relationships: structuredClone(tplEcom.relationships),
+      },
+    ],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const p2: SchemaProject = {
+    id: generateId('proj'),
+    ownerId: userId,
+    name: 'SaaS Subscription Engine',
+    description: tplBilling.description,
+    folderId: folderFinance.id,
+    isFavorite: false,
+    dialect: preferredDialect,
+    tables: structuredClone(tplBilling.tables),
+    relationships: structuredClone(tplBilling.relationships),
+    namingConvention: { ...DEFAULT_NAMING_CONVENTION },
+    versions: [
+      {
+        id: generateId('ver'),
+        label: 'v1.0.0 Baseline',
+        note: 'Initial multi-tenant subscription and invoice schema.',
+        createdAt: now,
+        tables: structuredClone(tplBilling.tables),
+        relationships: structuredClone(tplBilling.relationships),
+      },
+    ],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await idbPut(STORES.projects, p1);
+  await idbPut(STORES.projects, p2);
+
+  await logActivity({
+    userId,
+    projectId: p1.id,
+    projectName: p1.name,
+    action: 'Created project',
+    detail: 'Initialized Commerce Platform Schema from template',
+  });
+}
+
+export async function getProjectsByOwner(ownerId: string): Promise<SchemaProject[]> {
+  const all = await idbGetAll<SchemaProject>(STORES.projects);
+  return all
+    .filter((p) => p.ownerId === ownerId)
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+
+export async function getProjectById(projectId: string): Promise<SchemaProject | null> {
+  const all = await idbGetAll<SchemaProject>(STORES.projects);
+  return all.find((p) => p.id === projectId) || null;
+}
+
+export async function saveProject(project: SchemaProject): Promise<void> {
+  await idbPut(STORES.projects, {
+    ...project,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function deleteProject(projectId: string): Promise<void> {
+  await idbDelete(STORES.projects, projectId);
+}
+
+export async function getFoldersByOwner(ownerId: string): Promise<SchemaFolder[]> {
+  const all = await idbGetAll<SchemaFolder>(STORES.folders);
+  return all
+    .filter((f) => f.ownerId === ownerId)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function saveFolder(folder: SchemaFolder): Promise<void> {
+  await idbPut(STORES.folders, folder);
+}
+
+export async function deleteFolder(folderId: string): Promise<void> {
+  await idbDelete(STORES.folders, folderId);
+}
+
+export async function getActivitiesByUser(userId: string): Promise<ActivityItem[]> {
+  const all = await idbGetAll<ActivityItem>(STORES.activities);
+  return all
+    .filter((a) => a.userId === userId)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, 40);
+}
+
+export async function logActivity(entry: Omit<ActivityItem, 'id' | 'timestamp'>): Promise<void> {
+  const item: ActivityItem = {
+    ...entry,
+    id: generateId('act'),
+    timestamp: new Date().toISOString(),
+  };
+  await idbPut(STORES.activities, item);
+}
+
+export async function getExportsByUser(userId: string): Promise<ExportRecord[]> {
+  const all = await idbGetAll<ExportRecord>(STORES.exports);
+  return all
+    .filter((e) => e.userId === userId)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, 40);
+}
+
+export async function logExport(entry: Omit<ExportRecord, 'id' | 'timestamp'>): Promise<ExportRecord> {
+  const rec: ExportRecord = {
+    ...entry,
+    id: generateId('exp'),
+    timestamp: new Date().toISOString(),
+  };
+  await idbPut(STORES.exports, rec);
+  return rec;
+}
+
+export async function clearUserWorkspaceData(userId: string): Promise<void> {
+  const projects = await getProjectsByOwner(userId);
+  for (const p of projects) await deleteProject(p.id);
+  const folders = await getFoldersByOwner(userId);
+  for (const f of folders) await deleteFolder(f.id);
+  const activities = await getActivitiesByUser(userId);
+  for (const a of activities) await idbDelete(STORES.activities, a.id);
+  const exports = await getExportsByUser(userId);
+  for (const e of exports) await idbDelete(STORES.exports, e.id);
+}
