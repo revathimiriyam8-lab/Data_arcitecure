@@ -231,3 +231,119 @@ export function analyzeNormalization(
           title: `Potential non-atomic multi-valued column "${col.name}"`,
           explanation: `Column "${col.name}" suggests delimited lists inside a single cell.`,
           recommendation: `Extract "${col.name}" into a separate child table with a 1:N foreign key to "${table.name}".`,
+        });
+      }
+    }
+
+    for (const [stem, cols] of numberedGroups.entries()) {
+      if (cols.length >= 2) {
+        findings.push({
+          id: `nf1-rep-${table.id}-${stem}`,
+          normalForm: '1NF',
+          severity: 'warning',
+          tableName: table.name,
+          title: `Repeating column group detected (${cols.join(', ')})`,
+          explanation: `Multiple numbered columns for "${stem}" represent repeating groups that violate 1NF atomicity.`,
+          recommendation: `Move "${stem}" values into a child table "${table.name}_${stem}s" referencing "${table.name}".`,
+        });
+      }
+    }
+
+    // 2NF Check: Composite PK partial dependency risk
+    if (pkCols.length > 1) {
+      const nonKeyCols = table.columns.filter((c) => !c.isPrimaryKey && !c.isForeignKey);
+      if (nonKeyCols.length > 0) {
+        findings.push({
+          id: `nf2-comp-${table.id}`,
+          normalForm: '2NF',
+          severity: 'warning',
+          tableName: table.name,
+          title: `Composite Primary Key (${pkCols.map((p) => p.name).join(', ')}) with non-key attributes`,
+          explanation: `Ensure every non-key column (${nonKeyCols.map((c) => c.name).join(', ')}) depends on the ENTIRE composite key, not just one part of it.`,
+          recommendation: 'Split partially dependent attributes into the parent entity they belong to.',
+        });
+      }
+    }
+
+    // 3NF Check: Transitive dependency heuristics (e.g. city + state + zip/postal, customer_id + customer_name + customer_email)
+    const nonKeyNames = table.columns.filter((c) => !c.isPrimaryKey).map((c) => c.name.toLowerCase());
+    const fkPrefixes = table.columns
+      .filter((c) => c.isForeignKey)
+      .map((c) => c.name.replace(/_id$/i, '').toLowerCase())
+      .filter((p) => p.length > 2);
+
+    for (const prefix of fkPrefixes) {
+      const shadowed = nonKeyNames.filter(
+        (n) => n.startsWith(`${prefix}_`) && n !== `${prefix}_id`
+      );
+      if (shadowed.length > 0) {
+        findings.push({
+          id: `nf3-trans-${table.id}-${prefix}`,
+          normalForm: '3NF',
+          severity: 'warning',
+          tableName: table.name,
+          title: `Possible transitive dependency on "${prefix}_id"`,
+          explanation: `Columns (${shadowed.join(', ')}) appear to describe the referenced "${prefix}" entity rather than "${table.name}".`,
+          recommendation: `Keep "${shadowed.join(', ')}" on the parent "${prefix}" table and query via JOIN.`,
+        });
+      }
+    }
+
+    if (
+      nonKeyNames.some((n) => /zip|postal/.test(n)) &&
+      nonKeyNames.some((n) => /city/.test(n)) &&
+      nonKeyNames.some((n) => /state|province/.test(n))
+    ) {
+      findings.push({
+        id: `nf3-geo-${table.id}`,
+        normalForm: '3NF',
+        severity: 'warning',
+        tableName: table.name,
+        title: 'Address postal transitive dependency heuristic',
+        explanation: 'Postal/ZIP codes often functionally determine city and state/region.',
+        recommendation: 'If strict 3NF is required for address analytics, normalize postal codes into a lookup table.',
+      });
+    }
+  }
+
+  // Check M:N relationships not yet materialized
+  for (const rel of relationships) {
+    if (rel.cardinality === 'M:N') {
+      const src = tables.find((t) => t.id === rel.sourceTableId)?.name || 'source';
+      const tgt = tables.find((t) => t.id === rel.targetTableId)?.name || 'target';
+      findings.push({
+        id: `nf1-mn-${rel.id}`,
+        normalForm: '1NF',
+        severity: 'warning',
+        tableName: `${src} ↔ ${tgt}`,
+        title: 'Logical M:N edge requires junction table',
+        explanation: 'Relational databases cannot represent M:N directly without a bridge/junction table.',
+        recommendation: `Materialize a "${src}_${tgt}" junction table with composite or surrogate PK and two 1:N foreign keys.`,
+      });
+    }
+  }
+
+  if (findings.length === 0 && tables.length > 0) {
+    findings.push({
+      id: 'nf-all-pass',
+      normalForm: '3NF',
+      severity: 'pass',
+      tableName: 'All Entities',
+      title: 'Schema satisfies automated 1NF, 2NF, and 3NF structural checks',
+      explanation: 'Every table has a primary key, no repeating column groups were detected, and no transitive foreign-entity attributes were flagged.',
+      recommendation: 'Continue reviewing semantic functional dependencies as new columns are added.',
+    });
+  }
+
+  return findings;
+}
+
+// 3. RELATIONSHIP INSPECTOR & CYCLE DETECTION
+export function detectCycles(tables: TableDef[], relationships: RelationshipDef[]): string[][] {
+  const adj = new Map<string, string[]>();
+  tables.forEach((t) => adj.set(t.id, []));
+  relationships.forEach((r) => {
+    const list = adj.get(r.sourceTableId) || [];
+    list.push(r.targetTableId);
+    adj.set(r.sourceTableId, list);
+  });
