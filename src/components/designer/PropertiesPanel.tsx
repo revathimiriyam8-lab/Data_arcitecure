@@ -117,3 +117,122 @@ export function PropertiesPanel({
               type="text"
               value={selectedRel.name}
               onChange={(e) => onUpdateRelationship({ ...selectedRel, name: e.target.value })}
+              className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+            />
+          </div>
+
+          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2.5">
+            <div>
+              <label className="block text-[11px] text-slate-500 mb-1">Parent Table (Referenced)</label>
+              <select
+                value={selectedRel.sourceTableId}
+                onChange={(e) => {
+                  const nextTbl = tables.find((t) => t.id === e.target.value);
+                  const nextCol = nextTbl?.columns.find((c) => c.isPrimaryKey) || nextTbl?.columns[0];
+                  onUpdateRelationship({
+                    ...selectedRel,
+                    sourceTableId: e.target.value,
+                    sourceColumnId: nextCol?.id || '',
+                  });
+                }}
+                className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              >
+                {tables.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-slate-500 mb-1">Parent Column</label>
+              <select
+                value={selectedRel.sourceColumnId}
+                onChange={(e) => onUpdateRelationship({ ...selectedRel, sourceColumnId: e.target.value })}
+                className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              >
+                {(srcTable?.columns || []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.dataType})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2.5">
+            <div>
+              <label className="block text-[11px] text-slate-500 mb-1">Child Table (Foreign Key)</label>
+              <select
+                value={selectedRel.targetTableId}
+                onChange={(e) => {
+                  const nextTbl = tables.find((t) => t.id === e.target.value);
+                  const nextCol = nextTbl?.columns.find((c) => c.isForeignKey) || nextTbl?.columns[0];
+                  onUpdateRelationship({
+                    ...selectedRel,
+                    targetTableId: e.target.value,
+                    targetColumnId: nextCol?.id || '',
+                  });
+                }}
+                className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              >
+                {tables.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-slate-500 mb-1">Child Foreign Key Column</label>
+              <select
+                value={selectedRel.targetColumnId}
+                onChange={(e) => onUpdateRelationship({ ...selectedRel, targetColumnId: e.target.value })}
+                className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              >
+                {(tgtTable?.columns || []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.dataType})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Cardinality</label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['1:1', '1:N', 'M:N'] as Cardinality[]).map((card) => (
+                <button
+                  key={card}
+                  type="button"
+                  onClick={() => onUpdateRelationship({ ...selectedRel, cardinality: card })}
+                  className={`py-1.5 rounded border font-mono font-semibold cursor-pointer ${
+                    selectedRel.cardinality === card
+                      ? 'bg-emerald-600 border-emerald-500 text-white'
+                      : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {card}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {selectedRel.cardinality === 'M:N' && (
+            <div className="p-3 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 space-y-2">
+              <p className="text-[11px] text-emerald-900 dark:text-emerald-200">
+                Logical M:N relationships require an associative junction table for SQL DDL deployment.
+              </p>
+              <button
+                type="button"
+                onClick={() => onMaterializeManyToMany(selectedRel.id)}
+                className="w-full py-1.5 px-3 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                Materialize Junction Table
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
