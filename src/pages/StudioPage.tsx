@@ -162,3 +162,168 @@ export function StudioPage({ projectId, onBackDashboard }: StudioPageProps) {
     [project, persistProject]
   );
 
+  const handleUndo = useCallback(() => {
+    if (!project || past.length === 0) return;
+    const prevSnap = past[past.length - 1];
+    const currentSnap: SchemaSnapshot = {
+      tables: structuredClone(project.tables),
+      relationships: structuredClone(project.relationships),
+    };
+    setPast((p) => p.slice(0, -1));
+    setFuture((f) => [currentSnap, ...f]);
+    persistProject({
+      ...project,
+      tables: prevSnap.tables,
+      relationships: prevSnap.relationships,
+    });
+  }, [project, past, persistProject]);
+
+  const handleRedo = useCallback(() => {
+    if (!project || future.length === 0) return;
+    const nextSnap = future[0];
+    const currentSnap: SchemaSnapshot = {
+      tables: structuredClone(project.tables),
+      relationships: structuredClone(project.relationships),
+    };
+    setFuture((f) => f.slice(1));
+    setPast((p) => [...p, currentSnap]);
+    persistProject({
+      ...project,
+      tables: nextSnap.tables,
+      relationships: nextSnap.relationships,
+    });
+  }, [project, future, persistProject]);
+
+  // Keyboard shortcuts for Undo / Redo
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+      if (isInput) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  const validationIssues = useMemo(
+    () => (project ? validateSchema(project.tables, project.relationships, project.dialect) : []),
+    [project]
+  );
+
+  const drawerSqlPreview = useMemo(() => {
+    if (!project || !showSqlDrawer) return '';
+    return generateDDL(project.tables, project.relationships, {
+      ...DEFAULT_SQL_OPTIONS,
+      dialect: project.dialect,
+    });
+  }, [project, showSqlDrawer]);
+
+  const handleAddTable = () => {
+    if (!project) return;
+    const count = project.tables.length;
+    const newId = generateId('tbl');
+    const colId = generateId('col');
+    const newTable: TableDef = {
+      id: newId,
+      name: `entity_${count + 1}`,
+      accent: (['emerald', 'slate', 'sky', 'amber'] as const)[count % 4],
+      position: { x: 80 + (count % 3) * 340, y: 80 + Math.floor(count / 3) * 280 },
+      columns: [
+        {
+          id: colId,
+          name: 'id',
+          dataType: project.dialect === 'sqlite' ? 'INT' : 'UUID',
+          isPrimaryKey: true,
+          isForeignKey: false,
+          isUnique: true,
+          isNullable: false,
+        },
+      ],
+      indexes: [],
+    };
+    commitSchemaChange((tables, rels) => ({
+      tables: [...tables, newTable],
+      relationships: rels,
+    }));
+    setSelectedRelationshipId(null);
+    setSelectedTableId(newId);
+  };
+
+  const handleUpdateTable = (updated: TableDef) => {
+    commitSchemaChange((tables, rels) => ({
+      tables: tables.map((t) => (t.id === updated.id ? updated : t)),
+      relationships: rels,
+    }));
+  };
+
+  const handleUpdateTablePosition = (tableId: string, pos: { x: number; y: number }) => {
+    if (!project) return;
+    const current = project.tables.find((t) => t.id === tableId);
+    if (!current || (current.position.x === pos.x && current.position.y === pos.y)) return;
+    commitSchemaChange((tables, rels) => ({
+      tables: tables.map((t) => (t.id === tableId ? { ...t, position: pos } : t)),
+      relationships: rels,
+    }));
+  };
+
+  const handleAutoAlignTables = () => {
+    commitSchemaChange((tables, rels) => ({
+      tables: tables.map((t, idx) => ({
+        ...t,
+        position: {
+          x: 60 + (idx % 3) * 340,
+          y: 60 + Math.floor(idx / 3) * 320,
+        },
+      })),
+      relationships: rels,
+    }));
+    showToast('Aligned tables to grid');
+  };
+
+  const handleDeleteTable = (tableId: string) => {
+    commitSchemaChange((tables, rels) => ({
+      tables: tables.filter((t) => t.id !== tableId),
+      relationships: rels.filter((r) => r.sourceTableId !== tableId && r.targetTableId !== tableId),
+    }));
+    if (selectedTableId === tableId) setSelectedTableId(null);
+  };
+
+  const handleDuplicateTable = (tableId: string) => {
+    if (!project) return;
+    const orig = project.tables.find((t) => t.id === tableId);
+    if (!orig) return;
+    const copyId = generateId('tbl');
+    const copy: TableDef = {
+      ...structuredClone(orig),
+      id: copyId,
+      name: `${orig.name}_copy`,
+      position: { x: orig.position.x + 40, y: orig.position.y + 40 },
+      columns: orig.columns.map((c) => ({ ...c, id: generateId('col') })),
+      indexes: [],
+    };
+    commitSchemaChange((tables, rels) => ({
+      tables: [...tables, copy],
+      relationships: rels,
+    }));
+    setSelectedTableId(copyId);
+  };
+
+  const handleConnectTables = (
+    sourceTableId: string,
+    targetTableId: string,
+    cardinality: Cardinality = '1:N'
+  ) => {
+    if (!project) return;
+    const srcTable = project.tables.find((t) => t.id === sourceTableId);
+    const tgtTable = project.tables.find((t) => t.id === targetTableId);
