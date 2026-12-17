@@ -301,3 +301,105 @@ export function NamingSampleModule({
                         onClick={() => setOutputFormat(fmt)}
                         className={`px-2.5 py-1 rounded text-xs font-mono uppercase cursor-pointer ${
                           outputFormat === fmt
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSeedNonce((n) => n + 1)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                  Regenerate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(formattedOutput);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onRecordExport(
+                      `${slug}_seed.${outputFormat}`,
+                      formattedOutput,
+                      outputFormat === 'sql' ? 'SQL' : outputFormat === 'json' ? 'JSON' : 'CSV'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download .{outputFormat.toUpperCase()}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Tabular Preview */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <span className="font-mono text-xs font-semibold">{activeTableName} Preview</span>
+                  <span className="text-[11px] text-slate-500">FK values linked to parent rows</span>
+                </div>
+                <div className="overflow-x-auto max-h-96">
+                  {activeRows.length === 0 ? (
+                    <p className="p-6 text-xs text-slate-500 text-center">No columns in selected table.</p>
+                  ) : (
+                    <table className="w-full text-left text-[11px] font-mono border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-500">
+                          {Object.keys(activeRows[0]).map((col) => (
+                            <th key={col} className="py-2 px-3 whitespace-nowrap">
+                              {col}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {activeRows.map((row, idx) => (
+                          <tr key={idx}>
+                            {Object.values(row).map((val, vi) => (
+                              <td key={vi} className="py-1.5 px-3 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                                {String(val)}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+
+              {/* Script Output */}
+              <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden flex flex-col">
+                <div className="px-4 py-2.5 border-b border-slate-800 bg-slate-900 text-xs font-mono text-slate-300">
+                  Generated {outputFormat.toUpperCase()} Output
+                </div>
+                <pre className="p-4 text-[11px] font-mono text-emerald-200 overflow-auto max-h-96 leading-relaxed">
+                  {formattedOutput}
+                </pre>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
