@@ -151,3 +151,156 @@ export function DashboardPage({ onOpenProject }: DashboardPageProps) {
     onOpenProject(project.id);
   };
 
+  const handleUseTemplate = async (tpl: SchemaTemplate) => {
+    if (!user) return;
+    try {
+      const now = new Date().toISOString();
+      const project: SchemaProject = {
+        id: generateId('proj'),
+        ownerId: user.id,
+        name: `${tpl.name}`,
+        description: tpl.description,
+        folderId: selectedFolderId || null,
+        isFavorite: false,
+        dialect: tpl.dialect,
+        tables: structuredClone(tpl.tables),
+        relationships: structuredClone(tpl.relationships),
+        namingConvention: { ...DEFAULT_NAMING_CONVENTION },
+        versions: [
+          {
+            id: generateId('ver'),
+            label: 'v1.0.0 Template Initial',
+            note: `Cloned from ${tpl.name}`,
+            createdAt: now,
+            tables: structuredClone(tpl.tables),
+            relationships: structuredClone(tpl.relationships),
+          },
+        ],
+        createdAt: now,
+        updatedAt: now,
+      };
+      await handleCreateProject(project);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to clone template.');
+    }
+  };
+
+  const handleToggleFavorite = async (project: SchemaProject) => {
+    try {
+      const updated = { ...project, isFavorite: !project.isFavorite };
+      await saveProject(updated);
+      setProjects((prev) => prev.map((p) => (p.id === project.id ? updated : p)));
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to update favorite status.');
+    }
+  };
+
+  const handleMoveFolder = async (project: SchemaProject, nextFolderId: string) => {
+    try {
+      const updated = { ...project, folderId: nextFolderId || null };
+      await saveProject(updated);
+      setProjects((prev) => prev.map((p) => (p.id === project.id ? updated : p)));
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to move project to folder.');
+    }
+  };
+
+  const handleDuplicateProject = async (project: SchemaProject) => {
+    if (!user) return;
+    try {
+      const now = new Date().toISOString();
+      const copy: SchemaProject = {
+        ...structuredClone(project),
+        id: generateId('proj'),
+        name: `${project.name} (Copy)`,
+        isFavorite: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await saveProject(copy);
+      await logActivity({
+        userId: user.id,
+        projectId: copy.id,
+        projectName: copy.name,
+        action: 'Duplicated project',
+        detail: `Cloned from ${project.name}`,
+      });
+      await refreshAll();
+      showTemporaryStatus(`Duplicated "${project.name}"`);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to duplicate project.');
+    }
+  };
+
+  const handleDeleteProject = async (project: SchemaProject) => {
+    try {
+      await deleteProject(project.id);
+      if (user) {
+        await logActivity({
+          userId: user.id,
+          projectId: project.id,
+          projectName: project.name,
+          action: 'Deleted project',
+          detail: 'Removed from local IndexedDB storage',
+        });
+      }
+      setConfirmDeleteProjectId(null);
+      await refreshAll();
+      showTemporaryStatus(`Deleted "${project.name}"`);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to delete project.');
+    }
+  };
+
+  const handleCreateFolder = async () => {
+    if (!user || !newFolderName.trim()) return;
+    try {
+      const folder: SchemaFolder = {
+        id: generateId('fld'),
+        ownerId: user.id,
+        name: newFolderName.trim(),
+        createdAt: new Date().toISOString(),
+      };
+      await saveFolder(folder);
+      setNewFolderName('');
+      setShowFolderInput(false);
+      await refreshAll();
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to create folder.');
+    }
+  };
+
+  const handleRenameFolder = async (folder: SchemaFolder) => {
+    const clean = editingFolderName.trim();
+    if (!clean) {
+      setEditingFolderId(null);
+      return;
+    }
+    try {
+      await saveFolder({ ...folder, name: clean });
+      setEditingFolderId(null);
+      setEditingFolderName('');
+      await refreshAll();
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to rename folder.');
+    }
+  };
+
+  const handleDeleteFolder = async (folderId: string) => {
+    try {
+      for (const p of projects.filter((x) => x.folderId === folderId)) {
+        await saveProject({ ...p, folderId: null });
+      }
+      await deleteFolder(folderId);
+      if (selectedFolderId === folderId) setSelectedFolderId(null);
+      await refreshAll();
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to delete folder.');
+    }
+  };
+
+  const handleBackupWorkspace = async () => {
+    if (!user) return;
+    setErrorBanner(null);
+    try {
+      const payload = await exportWorkspaceBackup(user.id);
