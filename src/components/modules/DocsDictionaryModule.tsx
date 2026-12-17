@@ -94,3 +94,99 @@ export function DocsDictionaryModule({
             .join('')}</tbody></table>`
       )
       .join('')}</body></html>`;
+    onRecordExport(`${slug}_spec.html`, html, 'HTML');
+  };
+
+  return (
+    <div className="h-full flex flex-col bg-slate-50 dark:bg-slate-950">
+      <div className="px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+          <button
+            type="button"
+            onClick={() => setSubTab('dictionary')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+              subTab === 'dictionary'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <TableIcon className="w-3.5 h-3.5" />
+            Data Dictionary
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('docs')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+              subTab === 'docs'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Schema Documentation
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {subTab === 'dictionary' ? (
+            <button
+              type="button"
+              onClick={() => onRecordExport(`${slug}_dictionary.csv`, csvData, 'CSV')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV Dictionary
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(markdownDoc);
+                  setCopiedMd(true);
+                  setTimeout(() => setCopiedMd(false), 1800);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer"
+              >
+                {copiedMd ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                Copy Markdown
+              </button>
+              <button
+                type="button"
+                onClick={() => onRecordExport(`${slug}_docs.md`, markdownDoc, 'Markdown')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export .MD
+              </button>
+              <button
+                type="button"
+                onClick={exportHtmlSpec}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export .HTML
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {subTab === 'dictionary' ? (
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-56 max-w-sm">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter columns, tables, descriptions..."
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+              />
+            </div>
+            <select
+              value={tableFilter}
+              onChange={(e) => setTableFilter(e.target.value)}
+              className="px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+            >
