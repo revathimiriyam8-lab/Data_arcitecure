@@ -763,3 +763,156 @@ export function DashboardPage({ onOpenProject }: DashboardPageProps) {
                               onClick={() => onOpenProject(project.id)}
                               className="text-left text-base font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 truncate cursor-pointer"
                             >
+                              {project.name}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFavorite(project)}
+                              aria-label={project.isFavorite ? 'Unfavorite' : 'Favorite'}
+                              className="p-1 text-slate-400 hover:text-amber-500 shrink-0 cursor-pointer"
+                            >
+                              <Star
+                                className={`w-4 h-4 ${
+                                  project.isFavorite ? 'fill-amber-400 text-amber-400' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-3">
+                            <span className="font-mono uppercase text-emerald-700 dark:text-emerald-400 font-medium">
+                              {project.dialect}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">{project.tables.length} tables</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">{project.relationships.length} relations</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{folderName}</span>
+                          </div>
+
+                          <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-4">
+                            {project.description}
+                          </p>
+                        </div>
+
+                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                          {confirmingDelete ? (
+                            <div className="flex items-center gap-1.5 text-xs">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteProject(project)}
+                                className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-medium cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteProjectId(null)}
+                                className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1">
+                              <select
+                                aria-label="Move to folder"
+                                value={project.folderId || ''}
+                                onChange={(e) => handleMoveFolder(project, e.target.value)}
+                                className="text-[11px] px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 max-w-28"
+                              >
+                                <option value="">Unfiled</option>
+                                {folders.map((f) => (
+                                  <option key={f.id} value={f.id}>
+                                    {f.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => handleDuplicateProject(project)}
+                                aria-label="Duplicate project"
+                                className="p-1.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteProjectId(project.id)}
+                                aria-label="Delete project"
+                                className="p-1.5 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => onOpenProject(project.id)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            Open Studio
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {activeNav === 'schemas' && !selectedFolderId && (
+                <section className="pt-4 border-t border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Starter Templates</h2>
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav('templates')}
+                      className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      View all templates
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                    {SCHEMA_TEMPLATES.map((tpl) => (
+                      <div
+                        key={tpl.id}
+                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col justify-between"
+                      >
+                        <div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">
+                            {tpl.category} · <span className="font-mono uppercase">{tpl.dialect}</span>
+                          </p>
+                          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">{tpl.name}</h3>
+                          <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-3">
+                            {tpl.description}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleUseTemplate(tpl)}
+                          className="w-full py-1.5 rounded-md border border-emerald-600/30 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-medium hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
+                        >
+                          Use Template
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+
+          {activeNav === 'templates' && (
+            <section>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white mb-1">Architecture Templates</h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
+                Clone production-patterned schemas with primary keys, foreign-key cascades, and indexes pre-configured.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {SCHEMA_TEMPLATES.map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between"
