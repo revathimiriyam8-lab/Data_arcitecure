@@ -304,3 +304,156 @@ export function DashboardPage({ onOpenProject }: DashboardPageProps) {
     setErrorBanner(null);
     try {
       const payload = await exportWorkspaceBackup(user.id);
+      const stamp = new Date().toISOString().slice(0, 10);
+      triggerFileDownload(`dataarchitect-workspace-backup-${stamp}.json`, payload);
+      showTemporaryStatus('Downloaded full workspace backup archive.');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to export workspace backup.');
+    }
+  };
+
+  const handleRestoreBackupFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    setErrorBanner(null);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await restoreWorkspaceBackup(user.id, String(reader.result || ''), 'merge');
+        await refreshAll();
+        showTemporaryStatus(
+          `Restored ${res.projectsCount} schemas and ${res.foldersCount} folders into your workspace.`
+        );
+      } catch (err) {
+        setErrorBanner(err instanceof Error ? err.message : 'Unable to restore backup file.');
+      }
+    };
+    reader.onerror = () => {
+      setErrorBanner('Failed to read the backup file.');
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  if (!user) return null;
+
+  return (
+    <div className="min-h-screen flex bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs lg:hidden"
+        />
+      )}
+
+      {/* Left Workspace Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-64 shrink-0 border-r border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="overflow-y-auto flex-1">
+          <div className="h-14 px-5 border-b border-slate-800 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 h-6 rounded bg-emerald-600 text-white flex items-center justify-center">
+                <Database className="w-3.5 h-3.5" />
+              </span>
+              <span className="font-bold text-sm tracking-tight text-white">DataArchitect</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label="Toggle color theme"
+                className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close workspace navigation"
+                className="lg:hidden p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-3 space-y-1">
+            {(
+              [
+                { id: 'schemas', label: 'All Schemas', icon: LayoutGrid, count: projects.length },
+                {
+                  id: 'favorites',
+                  label: 'Favorites',
+                  icon: Star,
+                  count: projects.filter((p) => p.isFavorite).length,
+                },
+                { id: 'templates', label: 'Templates', icon: FileCode2, count: SCHEMA_TEMPLATES.length },
+                { id: 'activity', label: 'Recent Activity', icon: Activity, count: activities.length },
+                { id: 'exports', label: 'Export History', icon: History, count: exports.length },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = activeNav === item.id && !(item.id === 'schemas' && selectedFolderId);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveNav(item.id);
+                    setSelectedFolderId(null);
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-emerald-600/20 text-emerald-300'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 whitespace-nowrap">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {item.label}
+                  </span>
+                  <span className="font-mono text-[11px] text-slate-400 tabular-nums">{item.count}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Schema Folders */}
+          <div className="px-3 pt-4 pb-2">
+            <div className="px-2 flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-slate-400">Schema Folders</span>
+              <button
+                type="button"
+                onClick={() => setShowFolderInput((v) => !v)}
+                aria-label="New folder"
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <FolderPlus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {showFolderInput && (
+              <div className="px-1 mb-2 flex items-center gap-1">
+                <input
+                  type="text"
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleCreateFolder()}
+                  placeholder="Folder name..."
+                  className="w-full px-2 py-1 text-xs rounded bg-slate-800 border border-slate-700 text-white focus:outline-none focus:border-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleCreateFolder}
+                  className="px-2 py-1 text-xs rounded bg-emerald-600 text-white cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+            )}
+
