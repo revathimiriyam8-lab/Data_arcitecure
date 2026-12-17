@@ -99,3 +99,104 @@ export function NamingSampleModule({
                 <div>
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                     Naming Standards Configuration
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Define casing, pluralization, key patterns, and index prefixes enforced across your schema.
+                  </p>
+                </div>
+                {violations.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onApplyNamingFix(violations)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer"
+                  >
+                    <Wrench className="w-3.5 h-3.5" />
+                    Auto-Fix All ({violations.length})
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Table Casing</label>
+                  <select
+                    value={namingConfig.tableCase}
+                    onChange={(e) =>
+                      onUpdateNamingConfig({ ...namingConfig, tableCase: e.target.value as CaseStyle })
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  >
+                    <option value="snake_case">snake_case</option>
+                    <option value="camelCase">camelCase</option>
+                    <option value="PascalCase">PascalCase</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Table Pluralization</label>
+                  <select
+                    value={namingConfig.tablePlural}
+                    onChange={(e) =>
+                      onUpdateNamingConfig({
+                        ...namingConfig,
+                        tablePlural: e.target.value as NamingConventionConfig['tablePlural'],
+                      })
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="plural">Plural (customers, orders)</option>
+                    <option value="singular">Singular (customer, order)</option>
+                    <option value="any">Any</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Column Casing</label>
+                  <select
+                    value={namingConfig.columnCase}
+                    onChange={(e) =>
+                      onUpdateNamingConfig({ ...namingConfig, columnCase: e.target.value as CaseStyle })
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  >
+                    <option value="snake_case">snake_case</option>
+                    <option value="camelCase">camelCase</option>
+                    <option value="PascalCase">PascalCase</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Primary Key Pattern</label>
+                  <select
+                    value={namingConfig.pkPattern}
+                    onChange={(e) =>
+                      onUpdateNamingConfig({
+                        ...namingConfig,
+                        pkPattern: e.target.value as NamingConventionConfig['pkPattern'],
+                      })
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  >
+                    <option value="id">id</option>
+                    <option value="{table}_id">{'{table}_id'}</option>
+                    <option value="pk_{table}">{'pk_{table}'}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Index Prefix</label>
+                  <input
+                    type="text"
+                    value={namingConfig.indexPrefix}
+                    onChange={(e) => onUpdateNamingConfig({ ...namingConfig, indexPrefix: e.target.value })}
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Unique Index Prefix</label>
+                  <input
+                    type="text"
+                    value={namingConfig.uniquePrefix}
+                    onChange={(e) => onUpdateNamingConfig({ ...namingConfig, uniquePrefix: e.target.value })}
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
