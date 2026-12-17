@@ -307,3 +307,107 @@ export function NewProjectModal({
           )}
 
           {tab === 'template' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {SCHEMA_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedTemplateId(tpl.id);
+                    setDialect(tpl.dialect);
+                  }}
+                  className={`p-3.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                    selectedTemplateId === tpl.id
+                      ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
+                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white">{tpl.name}</span>
+                    <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      {tpl.tables.length} tables
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">{tpl.description}</p>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {tab === 'sql' && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <FileCode2 className="w-3.5 h-3.5 text-emerald-600" />
+                  SQL DDL Script (CREATE TABLE, ALTER TABLE FK, CREATE INDEX)
+                </span>
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload .sql
+                  <input
+                    type="file"
+                    accept=".sql,.txt"
+                    onChange={(e) => handleFileUpload(e, 'sql')}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <textarea
+                rows={8}
+                value={sqlInput}
+                onChange={(e) => setSqlInput(e.target.value)}
+                className="w-full p-3 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-950 text-emerald-200"
+              />
+            </div>
+          )}
+
+          {tab === 'json' && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <FileJson className="w-3.5 h-3.5 text-emerald-600" />
+                  DataArchitect Project JSON
+                </span>
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload .json
+                  <input
+                    type="file"
+                    accept=".json"
+                    onChange={(e) => handleFileUpload(e, 'json')}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <textarea
+                rows={8}
+                value={jsonInput}
+                onChange={(e) => setJsonInput(e.target.value)}
+                placeholder='{"name": "My Schema", "tables": [...], "relationships": [...]}'
+                className="w-full p-3 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-950 text-emerald-200"
+              />
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {busy ? 'Creating...' : 'Create & Open in Studio'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
