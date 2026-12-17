@@ -610,3 +610,156 @@ export function DashboardPage({ onOpenProject }: DashboardPageProps) {
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open workspace navigation"
+              className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search schemas, tables, or SQL dialects..."
+                className="w-full pl-9 pr-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setNewModalTab('sql');
+                setShowNewModal(true);
+              }}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Import SQL / JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNewModalTab('blank');
+                setShowNewModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              New Database Project
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6">
+          {errorBanner && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200 text-xs flex items-center justify-between gap-3"
+            >
+              <span className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {errorBanner}
+              </span>
+              <button type="button" onClick={() => setErrorBanner(null)} className="underline shrink-0 cursor-pointer">
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {statusBanner && (
+            <div
+              role="status"
+              className="p-3.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 text-xs flex items-center justify-between gap-3"
+            >
+              <span className="flex items-center gap-2">
+                <Check className="w-4 h-4 shrink-0" />
+                {statusBanner}
+              </span>
+              <button type="button" onClick={() => setStatusBanner(null)} className="underline shrink-0 cursor-pointer">
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {(activeNav === 'schemas' || activeNav === 'favorites') && (
+            <>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+                    {activeNav === 'favorites'
+                      ? 'Favorite Schemas'
+                      : selectedFolderId
+                      ? folders.find((f) => f.id === selectedFolderId)?.name || 'Folder'
+                      : 'Recent Schemas'}
+                  </h1>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <span className="tabular-nums">{filteredProjects.length}</span> projects stored locally in IndexedDB
+                  </p>
+                </div>
+              </div>
+
+              {loading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {[1, 2, 3].map((k) => (
+                    <div
+                      key={k}
+                      className="h-44 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : filteredProjects.length === 0 ? (
+                <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-10 text-center bg-white dark:bg-slate-900">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mb-1">
+                    {searchQuery.trim()
+                      ? `No schemas match "${searchQuery.trim()}"`
+                      : activeNav === 'favorites'
+                      ? 'No favorite schemas yet'
+                      : 'No database schemas in this view'}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+                    {searchQuery.trim()
+                      ? 'Clear your search filter or create a new database schema.'
+                      : 'Create a new schema project, import an existing .sql DDL file, or start from a template.'}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {searchQuery.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium cursor-pointer"
+                      >
+                        Clear Search
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewModalTab('blank');
+                        setShowNewModal(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Create Schema Project
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {filteredProjects.map((project) => {
+                    const folderName = folders.find((f) => f.id === project.folderId)?.name || 'Unfiled';
+                    const confirmingDelete = confirmDeleteProjectId === project.id;
+
+                    return (
+                      <div
+                        key={project.id}
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between hover:border-emerald-400 dark:hover:border-emerald-600 transition-colors"
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2 mb-2">
+                            <button
+                              type="button"
+                              onClick={() => onOpenProject(project.id)}
+                              className="text-left text-base font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 truncate cursor-pointer"
+                            >
