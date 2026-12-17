@@ -219,3 +219,114 @@ export function NormalizationInspectorModule({
                 <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   Diagnostic: {currentLesson.issue}
                 </p>
+              </div>
+            </section>
+          </>
+        ) : (
+          <section className="space-y-4">
+            {/* Cycle Detection Card */}
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+              <div className="flex items-center gap-2 mb-2">
+                <ShieldAlert className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Referential Cycle &amp; Dependency Audit
+                </h2>
+              </div>
+              {cycles.length === 0 ? (
+                <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                  Directed foreign-key graph is acyclic (DAG). Table creation and topological sample seeding order are unambiguous.
+                </p>
+              ) : (
+                <div className="space-y-1.5 text-xs text-amber-700 dark:text-amber-300">
+                  <p className="font-medium">Circular reference paths detected:</p>
+                  {cycles.map((cycle, i) => (
+                    <p key={i} className="font-mono">
+                      {cycle.join(' → ')}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Relationship Matrix Table */}
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Foreign Key &amp; Cardinality Matrix
+                </h2>
+              </div>
+              {relationships.length === 0 ? (
+                <p className="p-8 text-center text-xs text-slate-500">
+                  No relationships defined. Connect two tables on the ER Canvas to inspect cardinality and cascades.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                        <th className="py-2.5 px-4 font-medium whitespace-nowrap">Constraint</th>
+                        <th className="py-2.5 px-4 font-medium whitespace-nowrap">Parent (Source)</th>
+                        <th className="py-2.5 px-4 font-medium whitespace-nowrap">Child (Foreign Key)</th>
+                        <th className="py-2.5 px-4 font-medium whitespace-nowrap">Cardinality</th>
+                        <th className="py-2.5 px-4 font-medium whitespace-nowrap">On Delete / Update</th>
+                        <th className="py-2.5 px-4 font-medium text-right whitespace-nowrap">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {relationships.map((rel) => {
+                        const src = tableMap.get(rel.sourceTableId);
+                        const tgt = tableMap.get(rel.targetTableId);
+                        const sc = src?.columns.find((c) => c.id === rel.sourceColumnId);
+                        const tc = tgt?.columns.find((c) => c.id === rel.targetColumnId);
+                        return (
+                          <tr key={rel.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td className="py-2.5 px-4 font-mono font-medium text-slate-900 dark:text-white whitespace-nowrap">
+                              {rel.name}
+                            </td>
+                            <td className="py-2.5 px-4 font-mono text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                              <button type="button" onClick={() => src && onSelectTable(src.id)} className="hover:underline cursor-pointer">
+                                {src?.name}.{sc?.name}
+                              </button>
+                            </td>
+                            <td className="py-2.5 px-4 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                              <button type="button" onClick={() => tgt && onSelectTable(tgt.id)} className="hover:underline cursor-pointer">
+                                {tgt?.name}.{tc?.name}
+                              </button>
+                            </td>
+                            <td className="py-2.5 px-4 font-mono font-semibold whitespace-nowrap">{rel.cardinality}</td>
+                            <td className="py-2.5 px-4 font-mono text-slate-500 whitespace-nowrap">
+                              {rel.onDelete} / {rel.onUpdate}
+                            </td>
+                            <td className="py-2.5 px-4 text-right space-x-2 whitespace-nowrap">
+                              {rel.cardinality === 'M:N' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onMaterializeManyToMany(rel.id)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-600 text-white font-medium cursor-pointer"
+                                >
+                                  <Wrench className="w-3 h-3" />
+                                  Junction
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onSelectRelationship(rel.id)}
+                                className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 cursor-pointer"
+                              >
+                                Inspect
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
