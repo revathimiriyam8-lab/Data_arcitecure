@@ -81,3 +81,86 @@ function runTests() {
 
   // 6. Normalization analyzer
   const nfGood = analyzeNormalization(ecom.tables, ecom.relationships);
+  assert.ok(nfGood.some((f) => f.severity === 'pass'), 'Clean commerce template should pass normalization checks');
+
+  const dirtyTables = structuredClone(ecom.tables);
+  dirtyTables[0].columns.push(
+    { id: 'p1', name: 'phone1', dataType: 'VARCHAR', isPrimaryKey: false, isForeignKey: false, isUnique: false, isNullable: true },
+    { id: 'p2', name: 'phone2', dataType: 'VARCHAR', isPrimaryKey: false, isForeignKey: false, isUnique: false, isNullable: true }
+  );
+  const nfBad = analyzeNormalization(dirtyTables, ecom.relationships);
+  assert.ok(nfBad.some((f) => f.normalForm === '1NF' && f.severity === 'warning'), 'Should detect repeating phone1/phone2 group');
+
+  // 7. Cycle detection
+  const cycles = detectCycles(ecom.tables, ecom.relationships);
+  assert.equal(cycles.length, 0, 'E-Commerce schema should be acyclic');
+
+  // 8. Naming convention audit
+  const violations = auditNamingConventions(
+    [
+      {
+        id: 't1',
+        name: 'UserAccount',
+        position: { x: 0, y: 0 },
+        columns: [
+          { id: 'c1', name: 'UserId', dataType: 'INT', isPrimaryKey: true, isForeignKey: false, isUnique: true, isNullable: false },
+        ],
+        indexes: [],
+      },
+    ],
+    DEFAULT_NAMING_CONVENTION
+  );
+  assert.ok(violations.length >= 2, 'Should flag PascalCase table and column under snake_case convention');
+
+  // 9. Docs, CSV Dictionary, Sample Data, and JSON import
+  const md = generateSchemaMarkdown('Commerce', 'Test', 'postgresql', ecom.tables, ecom.relationships);
+  assert.ok(md.includes('## Table Specifications'));
+  const csv = generateDataDictionaryCSV(ecom.tables);
+  assert.ok(csv.includes('"customers","email"'));
+  const sample = generateSampleDataset(ecom.tables, ecom.relationships, 5, 'postgresql');
+  assert.equal(sample.byTable['customers'].length, 5);
+  assert.ok(sample.sqlInserts.includes('INSERT INTO "orders"'));
+
+  const imported = parseImportedProjectJson(
+    JSON.stringify({ name: 'Roundtrip', dialect: 'mysql', tables: ecom.tables, relationships: ecom.relationships }),
+    'usr-1'
+  );
+  assert.equal(imported.tables.length, ecom.tables.length);
+  assert.equal(imported.dialect, 'mysql');
+
+  // 10. Workspace Backup & Restore Validation
+  const backupJson = JSON.stringify({
+    format: 'dataarchitect-workspace-backup',
+    version: 1,
+    exportedAt: '2026-01-01T00:00:00.000Z',
+    folders: [{ id: 'fld-old', ownerId: 'other', name: 'Core', createdAt: '2026-01-01T00:00:00.000Z' }],
+    projects: [
+      {
+        id: 'proj-old',
+        ownerId: 'other',
+        name: 'Commerce Backup',
+        description: 'Backed up schema',
+        folderId: 'fld-old',
+        isFavorite: true,
+        dialect: 'postgresql',
+        tables: ecom.tables,
+        relationships: ecom.relationships,
+        versions: [],
+      },
+    ],
+    activities: [],
+    exports: [],
+  });
+
+  const restored = parseWorkspaceBackupJson(backupJson, 'usr-target');
+  assert.equal(restored.folders.length, 1);
+  assert.equal(restored.projects.length, 1);
+  assert.equal(restored.projects[0].ownerId, 'usr-target');
+  assert.equal(restored.projects[0].folderId, restored.folders[0].id, 'Folder references must remap cleanly');
+  assert.throws(() => parseWorkspaceBackupJson('{"name":"single"}', 'usr-target'), /Unrecognized backup format/);
+  assert.throws(() => parseWorkspaceBackupJson('{not valid json', 'usr-target'), /malformed JSON/);
+
+  console.log('All DataArchitect engine tests passed (10/10 suites).');
+}
+
+runTests();
