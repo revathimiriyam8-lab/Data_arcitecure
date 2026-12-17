@@ -206,3 +206,107 @@ export function VersionsCompareModule({
           </p>
         ) : (
           <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/30">
+                <p className="font-mono text-lg font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  +{diff.summary.added}
+                </p>
+                <p className="text-slate-600 dark:text-slate-400">Added Tables</p>
+              </div>
+              <div className="p-3 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/30">
+                <p className="font-mono text-lg font-bold text-rose-700 dark:text-rose-400 tabular-nums">
+                  -{diff.summary.removed}
+                </p>
+                <p className="text-slate-600 dark:text-slate-400">Removed Tables</p>
+              </div>
+              <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50/60 dark:bg-amber-950/30">
+                <p className="font-mono text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                  ~{diff.summary.modified}
+                </p>
+                <p className="text-slate-600 dark:text-slate-400">Modified Tables</p>
+              </div>
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+                <p className="font-mono text-lg font-bold text-slate-700 dark:text-slate-300 tabular-nums">
+                  {diff.summary.unchanged}
+                </p>
+                <p className="text-slate-600 dark:text-slate-400">Unchanged Tables</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto">
+                {diff.tableDiffs.map((td) => (
+                  <div key={td.tableName} className="p-3 text-xs">
+                    <div className="flex items-center justify-between font-mono font-semibold mb-1">
+                      <span>{td.tableName}</span>
+                      <span
+                        className={
+                          td.status === 'added'
+                            ? 'text-emerald-600'
+                            : td.status === 'removed'
+                            ? 'text-rose-600'
+                            : td.status === 'modified'
+                            ? 'text-amber-600'
+                            : 'text-slate-400'
+                        }
+                      >
+                        {td.status.toUpperCase()}
+                      </span>
+                    </div>
+                    {td.columnDiffs.map((cd, i) => (
+                      <p key={i} className="text-[11px] font-mono text-slate-600 dark:text-slate-400 pl-2">
+                        {cd.status === 'added' ? '+' : cd.status === 'removed' ? '-' : '~'} {cd.columnName}:{' '}
+                        {cd.details.join(', ')}
+                      </p>
+                    ))}
+                    {td.indexChanges.map((ic, i) => (
+                      <p key={i} className="text-[11px] font-mono text-sky-600 dark:text-sky-400 pl-2">
+                        {ic}
+                      </p>
+                    ))}
+                  </div>
+                ))}
+              </div>
+
+              <div className="border border-slate-800 rounded-lg bg-slate-950 flex flex-col overflow-hidden">
+                <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between bg-slate-900">
+                  <span className="font-mono text-xs text-slate-300">Migration Script ({dialect.toUpperCase()})</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(diff.migrationSql);
+                        setCopiedSql(true);
+                        setTimeout(() => setCopiedSql(false), 1800);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white cursor-pointer"
+                    >
+                      {copiedSql ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      Copy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onExportMigration(
+                          `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_migration.sql`,
+                          diff.migrationSql
+                        )
+                      }
+                      className="inline-flex items-center gap-1 text-xs text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download
+                    </button>
+                  </div>
+                </div>
+                <pre className="p-3 text-xs font-mono text-emerald-200 overflow-auto max-h-72 leading-relaxed">
+                  {diff.migrationSql}
+                </pre>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
