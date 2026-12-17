@@ -613,3 +613,127 @@ export function LandingPage({ isAuthenticated, onOpenAuth, onOpenWorkspace }: La
                 <p>Generate structured CSV and Markdown data dictionaries directly from ER models so column semantics stay aligned with DDL.</p>
               </div>
               <div>
+                <h3 className="font-semibold text-slate-900 dark:text-white mb-1">Engineering Education</h3>
+                <p>Practice 1NF, 2NF, and 3NF decomposition with automated structural diagnostics and guided examples.</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Data Dictionary Preview · {selectedTable.name}
+              </span>
+              <span className="font-mono text-xs text-slate-500">Markdown / CSV Exportable</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                    <th className="py-2.5 px-4 font-medium">Column</th>
+                    <th className="py-2.5 px-4 font-medium">Type</th>
+                    <th className="py-2.5 px-4 font-medium">Constraints</th>
+                    <th className="py-2.5 px-4 font-medium">Default</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {selectedTable.columns.map((col) => (
+                    <tr key={col.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <td className="py-2.5 px-4 font-mono font-medium text-slate-900 dark:text-slate-100">
+                        {col.name}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">
+                        {col.length ? `${col.dataType}(${col.length})` : col.dataType}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono text-emerald-700 dark:text-emerald-400">
+                        {[
+                          col.isPrimaryKey ? 'PK' : '',
+                          col.isForeignKey ? 'FK' : '',
+                          col.isUnique ? 'UQ' : '',
+                          !col.isNullable ? 'NOT NULL' : 'NULL',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono text-slate-500">
+                        {col.defaultValue || '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ Section */}
+      <section id="faq" className="max-w-4xl mx-auto px-6 py-16 lg:py-20">
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-8">
+          Frequently Asked Questions
+        </h2>
+        <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+          {FAQS.map((item, idx) => {
+            const isOpen = openFaq === idx;
+            return (
+              <div key={item.q}>
+                <button
+                  type="button"
+                  onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  className="w-full py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
+                >
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {item.q}
+                  </span>
+                  {isOpen ? (
+                    <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                  )}
+                </button>
+                {isOpen && (
+                  <p className="pb-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {item.a}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Quiet Footer */}
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
+        <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 text-xs text-slate-500 dark:text-slate-400">
+          <div>
+            <p className="font-semibold text-slate-900 dark:text-white text-sm mb-1">
+              DataArchitect — Data Modeling Studio
+            </p>
+            <p>
+              Local browser-first ER modeling &amp; SQL architecture studio. No external database connections.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-6">
+            <a href="#capabilities" className="hover:text-slate-900 dark:hover:text-white">Capabilities</a>
+            <a href="#sql-engine" className="hover:text-slate-900 dark:hover:text-white">SQL Engine</a>
+            <a href="#faq" className="hover:text-slate-900 dark:hover:text-white">FAQ</a>
+            <button
+              type="button"
+              onClick={() => onOpenAuth('login')}
+              className="text-slate-800 dark:text-slate-200 font-medium hover:underline cursor-pointer"
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAuth('register')}
+              className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline cursor-pointer"
+            >
+              Register
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
