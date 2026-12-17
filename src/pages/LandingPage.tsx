@@ -244,3 +244,126 @@ export function LandingPage({ isAuthenticated, onOpenAuth, onOpenWorkspace }: La
             </a>
           </nav>
 
+          <div className="flex items-center gap-2 shrink-0">
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={onOpenWorkspace}
+                className="px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Open Studio
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenAuth('login')}
+                className="px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Sign In
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        {mobileMenuOpen && (
+          <nav className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-6 py-4 space-y-3 text-sm font-medium">
+            <a
+              href="#capabilities"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-slate-700 dark:text-slate-300 hover:text-emerald-600"
+            >
+              Capabilities
+            </a>
+            <a
+              href="#sql-engine"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-slate-700 dark:text-slate-300 hover:text-emerald-600"
+            >
+              SQL Engine
+            </a>
+            <a
+              href="#documentation"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-slate-700 dark:text-slate-300 hover:text-emerald-600"
+            >
+              Documentation
+            </a>
+            <a
+              href="#faq"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-slate-700 dark:text-slate-300 hover:text-emerald-600"
+            >
+              FAQ
+            </a>
+            {!isAuthenticated && (
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenAuth('register');
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-medium cursor-pointer"
+                >
+                  Create Account
+                </button>
+              </div>
+            )}
+          </nav>
+        )}
+      </header>
+
+      {/* Hero Section */}
+      <section id="top" className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950">
+        <div className="max-w-6xl mx-auto px-6 py-16 lg:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+            <div className="lg:col-span-5 flex flex-col justify-center">
+              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 mb-3">
+                Data Modeling Studio · Local-First Architecture
+              </p>
+              <h1
+                style={{ textWrap: 'balance' }}
+                className="text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.1] mb-5"
+              >
+                Design Better Data. Architect Better Systems.
+              </h1>
+              <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed mb-8">
+                Model relational entities visually, enforce normalization and naming standards, compare schema versions, and generate clean DDL across PostgreSQL, MySQL, SQLite, and SQL Server directly in your browser.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-4 mb-8">
+                <button
+                  type="button"
+                  onClick={isAuthenticated ? onOpenWorkspace : () => onOpenAuth('register')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {isAuthenticated ? 'Enter Studio Workspace' : 'Create Local Account'}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                {!isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('login')}
+                    className="px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium text-slate-800 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Sign In / Demo Access
+                  </button>
+                )}
+              </div>
+
+              <div className="pt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-3 gap-4 text-xs">
+                <div>
+                  <p className="font-mono text-lg font-semibold text-slate-900 dark:text-white tabular-nums">4</p>
+                  <p className="text-slate-500 dark:text-slate-400">SQL Dialects</p>
+                </div>
+                <div>
+                  <p className="font-mono text-lg font-semibold text-slate-900 dark:text-white tabular-nums">1NF–3NF</p>
