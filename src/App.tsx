@@ -66,3 +66,72 @@ function AppRouter() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-sm text-slate-600 dark:text-slate-400">
         Initializing DataArchitect Studio...
       </div>
+    );
+  }
+
+  // Protected routes never render workspace content without an authenticated user
+  if ((route.view === 'dashboard' || route.view === 'studio') && !user) {
+    return (
+      <AuthPage
+        initialMode="login"
+        onNavigateLanding={() => {
+          setRedirectAfterLogin(null);
+          navigate('/');
+        }}
+        onSuccess={() => {
+          const dest = redirectAfterLogin || '/dashboard';
+          setRedirectAfterLogin(null);
+          navigate(dest);
+        }}
+      />
+    );
+  }
+
+  if (route.view === 'auth') {
+    if (user) {
+      return <DashboardPage onOpenProject={(id) => navigate(`/studio/${id}`)} />;
+    }
+    return (
+      <AuthPage
+        initialMode={route.mode}
+        onNavigateLanding={() => navigate('/')}
+        onSuccess={() => {
+          const dest = redirectAfterLogin || '/dashboard';
+          setRedirectAfterLogin(null);
+          navigate(dest);
+        }}
+      />
+    );
+  }
+
+  if (route.view === 'dashboard' && user) {
+    return <DashboardPage onOpenProject={(id) => navigate(`/studio/${id}`)} />;
+  }
+
+  if (route.view === 'studio' && user) {
+    return (
+      <StudioPage
+        projectId={route.projectId}
+        onBackDashboard={() => navigate('/dashboard')}
+      />
+    );
+  }
+
+  return (
+    <LandingPage
+      isAuthenticated={Boolean(user)}
+      onOpenAuth={(mode) => navigate(mode === 'login' ? '/login' : '/register')}
+      onOpenWorkspace={() => navigate('/dashboard')}
+    />
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <AppRouter />
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}
