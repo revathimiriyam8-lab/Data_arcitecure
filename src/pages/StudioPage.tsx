@@ -987,3 +987,168 @@ export function StudioPage({ projectId, onBackDashboard }: StudioPageProps) {
                 <div className="flex-1 min-h-0">
                   <ERCanvas
                     tables={project.tables}
+                    relationships={project.relationships}
+                    selectedTableId={selectedTableId}
+                    selectedRelationshipId={selectedRelationshipId}
+                    onSelectTable={setSelectedTableId}
+                    onSelectRelationship={setSelectedRelationshipId}
+                    onUpdateTablePosition={handleUpdateTablePosition}
+                    onAutoAlignTables={handleAutoAlignTables}
+                    onAddTable={handleAddTable}
+                    onConnectTables={(s, t) => handleConnectTables(s, t, '1:N')}
+                  />
+                </div>
+
+                {showSqlDrawer && (
+                  <div className="h-56 shrink-0 border-t border-slate-300 dark:border-slate-800 bg-slate-950 flex flex-col">
+                    <div className="px-4 py-1.5 border-b border-slate-800 bg-slate-900 flex items-center justify-between text-xs">
+                      <span className="font-mono text-slate-300">
+                        Live DDL Preview ({project.dialect.toUpperCase()})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveView('sql')}
+                        className="text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        Open Full SQL Workbench
+                      </button>
+                    </div>
+                    <pre className="flex-1 p-3 font-mono text-[11px] text-emerald-200 overflow-auto leading-relaxed">
+                      {drawerSqlPreview}
+                    </pre>
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop inline PropertiesPanel + Mobile/Tablet Drawer */}
+              {mobileInspectorOpen && (
+                <div
+                  onClick={() => setMobileInspectorOpen(false)}
+                  className="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs lg:hidden"
+                />
+              )}
+              <div
+                className={`${
+                  mobileInspectorOpen
+                    ? 'fixed inset-y-0 right-0 z-40 w-full max-w-sm shadow-xl lg:static lg:max-w-none lg:shadow-none'
+                    : 'hidden lg:flex'
+                } flex h-full shrink-0`}
+              >
+                <PropertiesPanel
+                  tables={project.tables}
+                  relationships={project.relationships}
+                  selectedTableId={selectedTableId}
+                  selectedRelationshipId={selectedRelationshipId}
+                  validationIssues={validationIssues}
+                  onUpdateTable={handleUpdateTable}
+                  onDeleteTable={handleDeleteTable}
+                  onDuplicateTable={handleDuplicateTable}
+                  onCreateRelationship={handleConnectTables}
+                  onUpdateRelationship={handleUpdateRelationship}
+                  onDeleteRelationship={handleDeleteRelationship}
+                  onMaterializeManyToMany={handleMaterializeManyToMany}
+                  onSelectTable={(id) => {
+                    setSelectedRelationshipId(null);
+                    setSelectedTableId(id);
+                  }}
+                  onSelectRelationship={(id) => {
+                    setSelectedTableId(null);
+                    setSelectedRelationshipId(id);
+                  }}
+                  onAddTable={handleAddTable}
+                  onCloseMobile={() => setMobileInspectorOpen(false)}
+                />
+              </div>
+            </>
+          )}
+
+          {activeView === 'sql' && (
+            <div className="flex-1 min-w-0 min-h-0">
+              <SqlWorkbench
+                projectName={project.name}
+                dialect={project.dialect}
+                tables={project.tables}
+                relationships={project.relationships}
+                onChangeDialect={(dialect) => persistProject({ ...project, dialect })}
+                onApplyParsedSql={(tables, relationships) => {
+                  commitSchemaChange(() => ({ tables, relationships }));
+                  showToast('Synced edited SQL back to ER Canvas');
+                }}
+                onRecordExport={(fileName, content, dialect) =>
+                  handleRecordExport(fileName, content, 'SQL', dialect)
+                }
+              />
+            </div>
+          )}
+
+          {activeView === 'versions' && (
+            <div className="flex-1 min-w-0 min-h-0">
+              <VersionsCompareModule
+                project={project}
+                allProjects={allProjects}
+                dialect={project.dialect}
+                onSaveVersion={handleSaveVersion}
+                onRestoreVersion={handleRestoreVersion}
+                onExportMigration={(fileName, sql) => handleRecordExport(fileName, sql, 'SQL', project.dialect)}
+              />
+            </div>
+          )}
+
+          {activeView === 'docs' && (
+            <div className="flex-1 min-w-0 min-h-0">
+              <DocsDictionaryModule
+                projectName={project.name}
+                description={project.description}
+                dialect={project.dialect}
+                tables={project.tables}
+                relationships={project.relationships}
+                onRecordExport={(fileName, content, format) =>
+                  handleRecordExport(fileName, content, format)
+                }
+              />
+            </div>
+          )}
+
+          {activeView === 'normalization' && (
+            <div className="flex-1 min-w-0 min-h-0">
+              <NormalizationInspectorModule
+                tables={project.tables}
+                relationships={project.relationships}
+                onMaterializeManyToMany={handleMaterializeManyToMany}
+                onSelectTable={(id) => {
+                  setSelectedRelationshipId(null);
+                  setSelectedTableId(id);
+                  setActiveView('diagram');
+                }}
+                onSelectRelationship={(id) => {
+                  setSelectedTableId(null);
+                  setSelectedRelationshipId(id);
+                  setActiveView('diagram');
+                }}
+              />
+            </div>
+          )}
+
+          {activeView === 'naming' && (
+            <div className="flex-1 min-w-0 min-h-0">
+              <NamingSampleModule
+                projectName={project.name}
+                dialect={project.dialect}
+                tables={project.tables}
+                relationships={project.relationships}
+                namingConfig={project.namingConvention}
+                onUpdateNamingConfig={(cfg: NamingConventionConfig) =>
+                  persistProject({ ...project, namingConvention: cfg })
+                }
+                onApplyNamingFix={handleApplyNamingFix}
+                onRecordExport={(fileName, content, format) =>
+                  handleRecordExport(fileName, content, format)
+                }
+              />
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
