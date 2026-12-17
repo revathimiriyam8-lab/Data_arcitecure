@@ -106,3 +106,112 @@ export function AuthPage({ initialMode, onNavigateLanding, onSuccess }: AuthPage
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>Local Demo Authentication Notice</span>
                 </div>
+                <p>
+                  Accounts, hashed demo credentials, and sessions are stored locally in your browser via IndexedDB and LocalStorage. This mechanism demonstrates workspace access control and is <strong>not suitable for production security</strong> or multi-user secret storage.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-8 pt-6 border-t border-slate-800">
+              <p className="text-xs text-slate-400 mb-3">
+                Want to explore pre-built commerce and SaaS schemas immediately?
+              </p>
+              <button
+                type="button"
+                onClick={handleDemo}
+                disabled={busy}
+                className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {busy ? 'Opening Studio...' : 'Enter Instant Demo Workspace'}
+              </button>
+            </div>
+          </div>
+
+          {/* Right auth form column */}
+          <div className="lg:col-span-7 p-8">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg mb-6 w-fit">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                }}
+                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  mode === 'login'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setError(null);
+                }}
+                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  mode === 'register'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+
+            {sessionExpiredMessage && (
+              <div
+                role="status"
+                className="mb-5 p-3.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200 text-sm flex items-center justify-between gap-3"
+              >
+                <span className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  {sessionExpiredMessage}
+                </span>
+                <button
+                  type="button"
+                  onClick={clearSessionExpiredMessage}
+                  className="text-xs underline shrink-0 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {error && (
+              <div
+                role="alert"
+                className="mb-5 p-3.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200 text-sm"
+              >
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === 'register' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="auth-name" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                      Full Name
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        id="auth-name"
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Marcus Chen"
+                        className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="auth-org" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                      Organization
+                    </label>
+                    <div className="relative">
+                      <Building2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
