@@ -1,0 +1,110 @@
+import React, { useRef, useState } from 'react';
+import { AlertTriangle, Check, Clock, Download, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { exportWorkspaceBackup, restoreWorkspaceBackup } from '../../lib/backup';
+import { triggerFileDownload } from '../../lib/download';
+import { clearUserWorkspaceData } from '../../lib/storage';
+import type { SqlDialect } from '../../types/schema';
+
+interface ProfileModalProps {
+  onClose: () => void;
+  onDataCleared: () => void;
+}
+
+export function ProfileModal({ onClose, onDataCleared }: ProfileModalProps) {
+  const { user, session, updateProfile, renewSession, logout } = useAuth();
+  const [name, setName] = useState(user?.name || '');
+  const [organization, setOrganization] = useState(user?.organization || '');
+  const [role, setRole] = useState(user?.role || '');
+  const [defaultDialect, setDefaultDialect] = useState<SqlDialect>(user?.defaultDialect || 'postgresql');
+  const [newPassword, setNewPassword] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
+  const [backupBusy, setBackupBusy] = useState(false);
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
+
+  if (!user) return null;
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaved(false);
+    setStatusMessage(null);
+    try {
+      await updateProfile({
+        name,
+        organization,
+        role,
+        defaultDialect,
+        newPassword: newPassword.trim() ? newPassword : undefined,
+      });
+      setNewPassword('');
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update profile.');
+    }
+  };
+
+  const handleBackupDownload = async () => {
+    setError(null);
+    setStatusMessage(null);
+    setBackupBusy(true);
+    try {
+      const json = await exportWorkspaceBackup(user.id);
+      const stamp = new Date().toISOString().slice(0, 10);
+      triggerFileDownload(`dataarchitect-workspace-backup-${stamp}.json`, json);
+      setStatusMessage('Full workspace backup JSON downloaded.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to generate workspace backup.');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleRestoreUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setStatusMessage(null);
+    setBackupBusy(true);
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await restoreWorkspaceBackup(user.id, String(reader.result || ''), restoreMode);
+        setStatusMessage(
+          `Restored ${res.projectsCount} schemas and ${res.foldersCount} folders (${restoreMode} mode).`
+        );
+        onDataCleared();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to restore workspace backup.');
+      } finally {
+        setBackupBusy(false);
+      }
+    };
+    reader.onerror = () => {
+      setError('Unable to read the selected backup file.');
+      setBackupBusy(false);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleClearWorkspace = async () => {
+    await clearUserWorkspaceData(user.id);
+    setConfirmClear(false);
+    onDataCleared();
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+      <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              Profile &amp; Workspace Settings
