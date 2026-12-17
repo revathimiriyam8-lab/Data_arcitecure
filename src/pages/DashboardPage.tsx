@@ -916,3 +916,156 @@ export function DashboardPage({ onOpenProject }: DashboardPageProps) {
                   <div
                     key={tpl.id}
                     className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                          {tpl.category} · {tpl.dialect.toUpperCase()}
+                        </span>
+                        <span className="font-mono text-xs text-slate-500 tabular-nums">
+                          {tpl.tables.length} tables · {tpl.relationships.length} relations
+                        </span>
+                      </div>
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-2">{tpl.name}</h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">{tpl.description}</p>
+                      <div className="flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-500 mb-4">
+                        {tpl.tables
+                          .map((t) => <span key={t.id}>{t.name}</span>)
+                          .reduce(
+                            (acc, el, i) => (i === 0 ? [el] : [...acc, <span key={`sep-${i}`}>·</span>, el]),
+                            [] as React.ReactNode[]
+                          )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleUseTemplate(tpl)}
+                      className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer"
+                    >
+                      Clone Template into Studio
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {activeNav === 'activity' && (
+            <section>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white mb-1">Recent Activity</h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
+                Audit trail of local modeling changes, snapshots, and imports.
+              </p>
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+                {activities.length === 0 ? (
+                  <p className="p-8 text-center text-xs text-slate-500">No activity recorded yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                          <th className="py-2.5 px-4 font-medium whitespace-nowrap">Action</th>
+                          <th className="py-2.5 px-4 font-medium whitespace-nowrap">Project</th>
+                          <th className="py-2.5 px-4 font-medium">Details</th>
+                          <th className="py-2.5 px-4 font-medium text-right whitespace-nowrap">Timestamp</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {activities.map((act) => (
+                          <tr key={act.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-white whitespace-nowrap">{act.action}</td>
+                            <td className="py-2.5 px-4 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">{act.projectName}</td>
+                            <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{act.detail}</td>
+                            <td className="py-2.5 px-4 text-right font-mono text-slate-500 tabular-nums whitespace-nowrap">
+                              {new Date(act.timestamp).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeNav === 'exports' && (
+            <section>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white mb-1">Export History</h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
+                Previously downloaded SQL DDL scripts, JSON backups, Markdown docs, and CSV data dictionaries.
+              </p>
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+                {exports.length === 0 ? (
+                  <p className="p-8 text-center text-xs text-slate-500">
+                    No exports yet. Export SQL, JSON, Markdown, or CSV from inside the Studio.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                          <th className="py-2.5 px-4 font-medium whitespace-nowrap">File Name</th>
+                          <th className="py-2.5 px-4 font-medium whitespace-nowrap">Project</th>
+                          <th className="py-2.5 px-4 font-medium whitespace-nowrap">Format / Dialect</th>
+                          <th className="py-2.5 px-4 font-medium text-right whitespace-nowrap">Size</th>
+                          <th className="py-2.5 px-4 font-medium text-right whitespace-nowrap">Exported</th>
+                          <th className="py-2.5 px-4 font-medium text-right whitespace-nowrap">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {exports.map((exp) => (
+                          <tr key={exp.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td className="py-2.5 px-4 font-mono text-slate-900 dark:text-white whitespace-nowrap">{exp.fileName}</td>
+                            <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">{exp.projectName}</td>
+                            <td className="py-2.5 px-4 font-mono text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                              {exp.format} · {exp.dialect}
+                            </td>
+                            <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-500 whitespace-nowrap">
+                              {(exp.sizeBytes / 1024).toFixed(1)} KB
+                            </td>
+                            <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-500 whitespace-nowrap">
+                              {new Date(exp.timestamp).toLocaleString()}
+                            </td>
+                            <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => triggerFileDownload(exp.fileName, exp.fullContent)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              >
+                                <Download className="w-3 h-3" />
+                                Download
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+        </main>
+      </div>
+
+      {showNewModal && (
+        <NewProjectModal
+          ownerId={user.id}
+          defaultDialect={user.defaultDialect}
+          folders={folders}
+          initialTab={newModalTab}
+          onClose={() => setShowNewModal(false)}
+          onCreate={handleCreateProject}
+        />
+      )}
+
+      {showProfileModal && (
+        <ProfileModal
+          onClose={() => setShowProfileModal(false)}
+          onDataCleared={refreshAll}
+        />
+      )}
+    </div>
+  );
+}
