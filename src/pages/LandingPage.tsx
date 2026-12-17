@@ -490,3 +490,126 @@ export function LandingPage({ isAuthenticated, onOpenAuth, onOpenWorkspace }: La
             </div>
           ))}
         </div>
+      </section>
+
+      {/* SQL Generation Demonstration */}
+      <section id="sql-engine" className="bg-slate-900 text-slate-100 py-16 lg:py-20">
+        <div className="max-w-6xl mx-auto px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-5">
+              <p className="text-xs font-medium text-emerald-400 mb-2">
+                SQL Development Engine
+              </p>
+              <h2 className="text-3xl font-bold tracking-tight text-white mb-4">
+                Live multi-dialect DDL demonstration
+              </h2>
+              <p className="text-sm text-slate-300 leading-relaxed mb-6">
+                Switch dialects and DDL options below to inspect how the "{activeTemplate.name}" model compiles into clean, dialect-compliant SQL statements.
+              </p>
+
+              <div className="space-y-4 mb-6">
+                <div>
+                  <span className="block text-xs font-medium text-slate-400 mb-2">Target Dialect</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { id: 'postgresql', label: 'PostgreSQL' },
+                        { id: 'mysql', label: 'MySQL 8' },
+                        { id: 'sqlite', label: 'SQLite' },
+                        { id: 'sqlserver', label: 'SQL Server' },
+                      ] as const
+                    ).map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setDemoDialect(d.id)}
+                        className={`px-3 py-2 rounded-lg text-xs font-medium text-left border transition-colors cursor-pointer ${
+                          demoDialect === d.id
+                            ? 'bg-emerald-600 border-emerald-500 text-white'
+                            : 'bg-slate-800/70 border-slate-700 text-slate-300 hover:border-slate-600'
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-2">
+                  <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeDrop}
+                      onChange={(e) => setIncludeDrop(e.target.checked)}
+                      className="rounded border-slate-600 accent-emerald-500"
+                    />
+                    Include DROP TABLE statements
+                  </label>
+                  <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeAlterFk}
+                      onChange={(e) => setIncludeAlterFk(e.target.checked)}
+                      className="rounded border-slate-600 accent-emerald-500"
+                    />
+                    Emit foreign keys via ALTER TABLE (inline for SQLite)
+                  </label>
+                  <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeIndexes}
+                      onChange={(e) => setIncludeIndexes(e.target.checked)}
+                      className="rounded border-slate-600 accent-emerald-500"
+                    />
+                    Include CREATE INDEX statements
+                  </label>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Note: All SQL generation and syntax validation run locally in the browser. DataArchitect never claims execution against a live database server.
+              </p>
+            </div>
+
+            <div className="lg:col-span-7 border border-slate-800 rounded-xl bg-slate-950 overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/80">
+                <span className="font-mono text-xs text-slate-300">
+                  {activeTemplate.name.toLowerCase().replace(/\s+/g, '_')}.{demoDialect}.sql
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopySql}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  {copiedSql ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedSql ? 'Copied' : 'Copy SQL'}
+                </button>
+              </div>
+              <pre className="p-4 text-xs font-mono text-emerald-200/90 overflow-auto max-h-[420px] leading-relaxed">
+                {demoSql}
+              </pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Use Cases & Documentation Preview */}
+      <section id="documentation" className="max-w-6xl mx-auto px-6 py-16 lg:py-20 border-b border-slate-200 dark:border-slate-800">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+          <div className="lg:col-span-5">
+            <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 mb-2">
+              Use Cases &amp; Data Governance
+            </p>
+            <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white mb-4">
+              From system design review to data dictionary
+            </h2>
+            <div className="space-y-5 text-sm text-slate-600 dark:text-slate-400">
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-white mb-1">Backend &amp; Platform Teams</h3>
+                <p>Prototype multi-tenant SaaS schemas, audit foreign-key cascade behaviors, and export versioned SQL diffs before writing migrations.</p>
+              </div>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-white mb-1">Data Architects &amp; Analysts</h3>
+                <p>Generate structured CSV and Markdown data dictionaries directly from ER models so column semantics stay aligned with DDL.</p>
+              </div>
+              <div>
