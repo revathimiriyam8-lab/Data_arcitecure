@@ -218,3 +218,113 @@ export function ProfileModal({ onClose, onDataCleared }: ProfileModalProps) {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              New Local Password (leave blank to keep current)
+            </label>
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Minimum 8 characters"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+
+          {/* Workspace Backup & Restore */}
+          <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-slate-900 dark:text-white">
+                Workspace Backup &amp; Restore
+              </span>
+              <select
+                aria-label="Restore mode"
+                value={restoreMode}
+                onChange={(e) => setRestoreMode(e.target.value as 'merge' | 'replace')}
+                className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+              >
+                <option value="merge">Restore: Merge with existing</option>
+                <option value="replace">Restore: Replace workspace</option>
+              </select>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Export all schemas, version histories, folders, activity logs, and export history as a portable JSON archive.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={handleBackupDownload}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 dark:bg-slate-800 text-white font-medium hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-400" />
+                Backup Workspace (.JSON)
+              </button>
+
+              <input
+                ref={restoreInputRef}
+                type="file"
+                accept=".json"
+                onChange={handleRestoreUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => restoreInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-emerald-600" />
+                Restore Backup (.JSON)
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            {!confirmClear ? (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear My Local Projects
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleClearWorkspace}
+                  className="px-2.5 py-1 rounded bg-rose-600 text-white text-xs font-medium cursor-pointer"
+                >
+                  Confirm Wipe
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={logout}
+                className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Sign Out
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
