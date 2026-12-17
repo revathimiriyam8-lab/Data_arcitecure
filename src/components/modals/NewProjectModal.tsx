@@ -101,3 +101,106 @@ export function NewProjectModal({
                   isPrimaryKey: false,
                   isForeignKey: false,
                   isUnique: false,
+                  isNullable: false,
+                  defaultValue: 'CURRENT_TIMESTAMP',
+                },
+              ],
+              indexes: [],
+            },
+          ],
+          relationships: [],
+          namingConvention: { ...DEFAULT_NAMING_CONVENTION },
+          versions: [],
+          createdAt: now,
+          updatedAt: now,
+        };
+        await onCreate(project);
+        return;
+      }
+
+      if (tab === 'template') {
+        const tpl = SCHEMA_TEMPLATES.find((t) => t.id === selectedTemplateId) || SCHEMA_TEMPLATES[0];
+        const project: SchemaProject = {
+          id: generateId('proj'),
+          ownerId,
+          name: name.trim() || tpl.name,
+          description: description.trim() || tpl.description,
+          folderId: folderId || null,
+          isFavorite: false,
+          dialect,
+          tables: structuredClone(tpl.tables),
+          relationships: structuredClone(tpl.relationships),
+          namingConvention: { ...DEFAULT_NAMING_CONVENTION },
+          versions: [
+            {
+              id: generateId('ver'),
+              label: 'v1.0.0 Template Baseline',
+              note: `Created from ${tpl.name} template`,
+              createdAt: now,
+              tables: structuredClone(tpl.tables),
+              relationships: structuredClone(tpl.relationships),
+            },
+          ],
+          createdAt: now,
+          updatedAt: now,
+        };
+        await onCreate(project);
+        return;
+      }
+
+      if (tab === 'sql') {
+        if (!sqlInput.trim()) throw new Error('Paste or upload a SQL DDL file.');
+        const parsed = parseSqlDDL(sqlInput);
+        if (parsed.tables.length === 0) {
+          throw new Error('No CREATE TABLE statements could be parsed from the provided SQL.');
+        }
+        if (parsed.warnings.length > 0) setWarnings(parsed.warnings);
+        const project: SchemaProject = {
+          id: generateId('proj'),
+          ownerId,
+          name: name.trim() || 'Imported SQL Schema',
+          description: description.trim() || `Parsed from SQL DDL (${parsed.tables.length} tables).`,
+          folderId: folderId || null,
+          isFavorite: false,
+          dialect,
+          tables: parsed.tables,
+          relationships: parsed.relationships,
+          namingConvention: { ...DEFAULT_NAMING_CONVENTION },
+          versions: [],
+          createdAt: now,
+          updatedAt: now,
+        };
+        await onCreate(project);
+        return;
+      }
+
+      if (tab === 'json') {
+        if (!jsonInput.trim()) throw new Error('Paste or upload a DataArchitect JSON file.');
+        const project = parseImportedProjectJson(jsonInput, ownerId);
+        if (folderId) project.folderId = folderId;
+        if (name.trim()) project.name = name.trim();
+        await onCreate(project);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create project.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+      <div className="w-full max-w-2xl rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">New Database Project</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="px-6 pt-4">
