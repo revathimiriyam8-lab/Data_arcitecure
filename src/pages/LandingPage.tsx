@@ -121,3 +121,126 @@ function InteractiveErPreview({
       }
       return prev.map((n) => {
         const match = initialNodes.find((init) => init.id === n.id);
+        return match ? { ...n, data: match.data } : n;
+      });
+    });
+  }, [initialNodes, setNodes]);
+
+  const edges: Edge[] = useMemo(() => {
+    const visibleIds = new Set(template.tables.slice(0, 4).map((t) => t.id));
+    return template.relationships
+      .filter((r) => visibleIds.has(r.sourceTableId) && visibleIds.has(r.targetTableId))
+      .map((r) => ({
+        id: r.id,
+        source: r.sourceTableId,
+        target: r.targetTableId,
+        label: r.cardinality,
+        type: 'smoothstep',
+        animated: false,
+        style: { stroke: '#10b981', strokeWidth: 1.75 },
+        labelStyle: { fill: '#0f172a', fontSize: 11, fontWeight: 600, fontFamily: 'JetBrains Mono' },
+        labelBgStyle: { fill: '#ecfdf5', stroke: '#a7f3d0', strokeWidth: 1 },
+        labelBgPadding: [4, 2] as [number, number],
+        labelBgBorderRadius: 4,
+      }));
+  }, [template]);
+
+  return (
+    <div className="h-[360px] sm:h-[440px] w-full bg-slate-50 dark:bg-slate-950 rounded-b-xl overflow-hidden">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        nodeTypes={previewNodeTypes}
+        fitView
+        fitViewOptions={{ padding: 0.16 }}
+        proOptions={{ hideAttribution: true }}
+        minZoom={0.5}
+        maxZoom={1.5}
+      >
+        <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#94a3b8" />
+        <Controls showInteractive={false} />
+      </ReactFlow>
+    </div>
+  );
+}
+
+const FAQS = [
+  {
+    q: 'Does DataArchitect connect to a live database server?',
+    a: 'No. DataArchitect runs completely in your browser using IndexedDB and LocalStorage. It synthesizes DDL scripts, validates syntax statically, compares versions, and generates documentation without transmitting credentials or connecting to external servers.',
+  },
+  {
+    q: 'Which SQL dialects are supported by the generator?',
+    a: 'The SQL engine generates dialect-specific CREATE TABLE, ALTER TABLE, DROP TABLE, index, and foreign key statements for PostgreSQL, MySQL 8, SQLite, and Microsoft SQL Server (T-SQL), including proper identifier quoting and type mapping.',
+  },
+  {
+    q: 'Is local demo authentication secure for production secrets?',
+    a: 'No. Local registration and login use browser-side IndexedDB and LocalStorage solely to separate demo workspaces and demonstrate protected studio routes. Never store production passwords or sensitive data in browser demo storage.',
+  },
+  {
+    q: 'Can I import existing SQL schemas or export my work?',
+    a: 'Yes. You can import .sql DDL files (CREATE TABLE, ALTER TABLE FOREIGN KEY, CREATE INDEX) or .json DataArchitect project files, and export SQL scripts, Markdown documentation, CSV data dictionaries, or JSON backups.',
+  },
+];
+
+export function LandingPage({ isAuthenticated, onOpenAuth, onOpenWorkspace }: LandingPageProps) {
+  const [previewTemplateIdx, setPreviewTemplateIdx] = useState(0);
+  const [selectedTableId, setSelectedTableId] = useState(SCHEMA_TEMPLATES[0].tables[0].id);
+  const [demoDialect, setDemoDialect] = useState<SqlDialect>('postgresql');
+  const [includeDrop, setIncludeDrop] = useState(false);
+  const [includeAlterFk, setIncludeAlterFk] = useState(true);
+  const [includeIndexes, setIncludeIndexes] = useState(true);
+  const [copiedSql, setCopiedSql] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const activeTemplate = SCHEMA_TEMPLATES[previewTemplateIdx];
+  const selectedTable =
+    activeTemplate.tables.find((t) => t.id === selectedTableId) || activeTemplate.tables[0];
+
+  const demoSql = useMemo(
+    () =>
+      generateDDL(activeTemplate.tables.slice(0, 4), activeTemplate.relationships, {
+        ...DEFAULT_SQL_OPTIONS,
+        dialect: demoDialect,
+        includeDrop,
+        includeForeignKeysAsAlter: includeAlterFk,
+        includeIndexes,
+      }),
+    [activeTemplate, demoDialect, includeDrop, includeAlterFk, includeIndexes]
+  );
+
+  const handleCopySql = () => {
+    navigator.clipboard?.writeText(demoSql);
+    setCopiedSql(true);
+    setTimeout(() => setCopiedSql(false), 1800);
+  };
+
+  return (
+    <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      {/* Top Bar Contract: 3 zones separated by gap-8 */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+          <a
+            href="#top"
+            className="text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
+          >
+            DataArchitect
+          </a>
+
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-400">
+            <a href="#capabilities" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
+              Capabilities
+            </a>
+            <a href="#sql-engine" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
+              SQL Engine
+            </a>
+            <a href="#documentation" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
+              Documentation
+            </a>
+            <a href="#faq" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
+              FAQ
+            </a>
+          </nav>
+
