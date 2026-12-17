@@ -200,3 +200,104 @@ export function NamingSampleModule({
                     value={namingConfig.uniquePrefix}
                     onChange={(e) => onUpdateNamingConfig({ ...namingConfig, uniquePrefix: e.target.value })}
                     className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Convention Audit Results
+                </h3>
+              </div>
+              {violations.length === 0 ? (
+                <div className="p-6 flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="w-4 h-4" />
+                  All tables, columns, and indexes conform to your configured naming rules.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                        <th className="py-2.5 px-4 font-medium whitespace-nowrap">Target</th>
+                        <th className="py-2.5 px-4 font-medium whitespace-nowrap">Current Name</th>
+                        <th className="py-2.5 px-4 font-medium whitespace-nowrap">Suggested</th>
+                        <th className="py-2.5 px-4 font-medium">Rule</th>
+                        <th className="py-2.5 px-4 font-medium text-right whitespace-nowrap">Fix</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {violations.map((v) => (
+                        <tr key={v.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                          <td className="py-2.5 px-4 uppercase font-mono text-[11px] text-slate-500 whitespace-nowrap">{v.targetType}</td>
+                          <td className="py-2.5 px-4 font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">{v.currentName}</td>
+                          <td className="py-2.5 px-4 font-mono text-emerald-700 dark:text-emerald-400 whitespace-nowrap">{v.suggestedName}</td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{v.rule}</td>
+                          <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => onApplyNamingFix([v])}
+                              className="px-2.5 py-1 rounded bg-slate-900 dark:bg-emerald-600 text-white font-medium cursor-pointer"
+                            >
+                              Apply
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        ) : (
+          <section className="space-y-4">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <div>
+                  <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    Rows per Table
+                  </label>
+                  <select
+                    value={rowCount}
+                    onChange={(e) => setRowCount(Number(e.target.value))}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  >
+                    <option value={5}>5 rows</option>
+                    <option value={15}>15 rows</option>
+                    <option value={30}>30 rows</option>
+                    <option value={50}>50 rows</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    Preview Table
+                  </label>
+                  <select
+                    value={activeTableName}
+                    onChange={(e) => setSelectedTableName(e.target.value)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  >
+                    {tables.map((t) => (
+                      <option key={t.id} value={t.name}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    Export Format
+                  </label>
+                  <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                    {(['sql', 'json', 'csv'] as const).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => setOutputFormat(fmt)}
+                        className={`px-2.5 py-1 rounded text-xs font-mono uppercase cursor-pointer ${
+                          outputFormat === fmt
