@@ -327,3 +327,168 @@ export function StudioPage({ projectId, onBackDashboard }: StudioPageProps) {
     if (!project) return;
     const srcTable = project.tables.find((t) => t.id === sourceTableId);
     const tgtTable = project.tables.find((t) => t.id === targetTableId);
+    if (!srcTable || !tgtTable || srcTable.id === tgtTable.id) return;
+
+    const srcPk = srcTable.columns.find((c) => c.isPrimaryKey) || srcTable.columns[0];
+    if (!srcPk) {
+      showToast(`Add a column to ${srcTable.name} before connecting a relationship.`);
+      return;
+    }
+
+    const fkName = `${srcTable.name.replace(/s$/, '')}_id`;
+    const fkCol = tgtTable.columns.find((c) => c.name.toLowerCase() === fkName.toLowerCase());
+    const createdFkId = generateId('col');
+
+    commitSchemaChange((tables, rels) => {
+      const nextTables = tables.map((t) => {
+        if (t.id !== tgtTable.id) return t;
+        if (fkCol) {
+          return {
+            ...t,
+            columns: t.columns.map((c) =>
+              c.id === fkCol.id
+                ? { ...c, isForeignKey: true, isUnique: cardinality === '1:1' ? true : c.isUnique }
+                : c
+            ),
+          };
+        }
+        return {
+          ...t,
+          columns: [
+            ...t.columns,
+            {
+              id: createdFkId,
+              name: fkName,
+              dataType: srcPk.dataType,
+              length: srcPk.length,
+              isPrimaryKey: false,
+              isForeignKey: true,
+              isUnique: cardinality === '1:1',
+              isNullable: false,
+            },
+          ],
+        };
+      });
+
+      const newRel: RelationshipDef = {
+        id: generateId('rel'),
+        name: `fk_${tgtTable.name}_${srcTable.name}`,
+        sourceTableId: srcTable.id,
+        sourceColumnId: srcPk.id,
+        targetTableId: tgtTable.id,
+        targetColumnId: fkCol ? fkCol.id : createdFkId,
+        cardinality,
+        onDelete: 'RESTRICT',
+        onUpdate: 'CASCADE',
+      };
+
+      return { tables: nextTables, relationships: [...rels, newRel] };
+    });
+
+    showToast(`Linked ${srcTable.name} → ${tgtTable.name} (${cardinality})`);
+  };
+
+  const handleUpdateRelationship = (rel: RelationshipDef) => {
+    commitSchemaChange((tables, rels) => ({
+      tables,
+      relationships: rels.map((r) => (r.id === rel.id ? rel : r)),
+    }));
+  };
+
+  const handleDeleteRelationship = (relId: string) => {
+    commitSchemaChange((tables, rels) => ({
+      tables,
+      relationships: rels.filter((r) => r.id !== relId),
+    }));
+    if (selectedRelationshipId === relId) setSelectedRelationshipId(null);
+  };
+
+  const handleMaterializeManyToMany = (relId: string) => {
+    if (!project) return;
+    const rel = project.relationships.find((r) => r.id === relId);
+    if (!rel) return;
+    const src = project.tables.find((t) => t.id === rel.sourceTableId);
+    const tgt = project.tables.find((t) => t.id === rel.targetTableId);
+    if (!src || !tgt) return;
+
+    const srcPk = src.columns.find((c) => c.id === rel.sourceColumnId) || src.columns[0];
+    const tgtPk = tgt.columns.find((c) => c.isPrimaryKey) || tgt.columns[0];
+    if (!srcPk || !tgtPk) return;
+
+    const jId = generateId('tbl');
+    const jSrcColId = generateId('col');
+    const jTgtColId = generateId('col');
+
+    const junctionTable: TableDef = {
+      id: jId,
+      name: `${src.name}_${tgt.name}`,
+      comment: `Associative junction table resolving M:N between ${src.name} and ${tgt.name}`,
+      accent: 'emerald',
+      position: {
+        x: Math.round((src.position.x + tgt.position.x) / 2),
+        y: Math.round((src.position.y + tgt.position.y) / 2) + 120,
+      },
+      columns: [
+        {
+          id: jSrcColId,
+          name: `${src.name.replace(/s$/, '')}_id`,
+          dataType: srcPk.dataType,
+          length: srcPk.length,
+          isPrimaryKey: true,
+          isForeignKey: true,
+          isUnique: false,
+          isNullable: false,
+        },
+        {
+          id: jTgtColId,
+          name: `${tgt.name.replace(/s$/, '')}_id`,
+          dataType: tgtPk.dataType,
+          length: tgtPk.length,
+          isPrimaryKey: true,
+          isForeignKey: true,
+          isUnique: false,
+          isNullable: false,
+        },
+      ],
+      indexes: [],
+    };
+
+    commitSchemaChange((tables, rels) => ({
+      tables: [...tables, junctionTable],
+      relationships: [
+        ...rels.filter((r) => r.id !== relId),
+        {
+          id: generateId('rel'),
+          name: `fk_${junctionTable.name}_${src.name}`,
+          sourceTableId: src.id,
+          sourceColumnId: srcPk.id,
+          targetTableId: jId,
+          targetColumnId: jSrcColId,
+          cardinality: '1:N',
+          onDelete: 'CASCADE',
+          onUpdate: 'CASCADE',
+        },
+        {
+          id: generateId('rel'),
+          name: `fk_${junctionTable.name}_${tgt.name}`,
+          sourceTableId: tgt.id,
+          sourceColumnId: tgtPk.id,
+          targetTableId: jId,
+          targetColumnId: jTgtColId,
+          cardinality: '1:N',
+          onDelete: 'CASCADE',
+          onUpdate: 'CASCADE',
+        },
+      ],
+    }));
+    setSelectedRelationshipId(null);
+    setSelectedTableId(jId);
+    showToast(`Materialized junction table ${junctionTable.name}`);
+  };
+
+  const handleSaveVersion = async (label: string, note: string) => {
+    if (!project || !user) return;
+    const version: SchemaVersion = {
+      id: generateId('ver'),
+      label,
+      note,
