@@ -367,3 +367,126 @@ export function LandingPage({ isAuthenticated, onOpenAuth, onOpenWorkspace }: La
                 </div>
                 <div>
                   <p className="font-mono text-lg font-semibold text-slate-900 dark:text-white tabular-nums">1NF–3NF</p>
+                  <p className="text-slate-500 dark:text-slate-400">Normalization Checks</p>
+                </div>
+                <div>
+                  <p className="font-mono text-lg font-semibold text-slate-900 dark:text-white tabular-nums">100%</p>
+                  <p className="text-slate-500 dark:text-slate-400">Browser IndexedDB</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Interactive ER Diagram Preview */}
+            <div className="lg:col-span-7 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 shadow-sm flex flex-col overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white">
+                <div className="flex items-center gap-2 text-xs">
+                  <Database className="w-4 h-4 text-emerald-400" />
+                  <span className="font-medium">Interactive ER Preview</span>
+                  <span className="text-slate-400 hidden sm:inline">· Drag tables or click to inspect</span>
+                </div>
+                <div className="flex items-center gap-1 bg-slate-800 p-0.5 rounded-md">
+                  {SCHEMA_TEMPLATES.slice(0, 2).map((tpl, idx) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        setPreviewTemplateIdx(idx);
+                        setSelectedTableId(tpl.tables[0].id);
+                      }}
+                      className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        previewTemplateIdx === idx
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {tpl.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <ReactFlowProvider>
+                <InteractiveErPreview
+                  templateIndex={previewTemplateIdx}
+                  selectedTableId={selectedTableId}
+                  onSelectTable={setSelectedTableId}
+                />
+              </ReactFlowProvider>
+
+              <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+                <span>
+                  Selected entity: <strong className="font-mono text-slate-900 dark:text-white">{selectedTable.name}</strong>
+                  {' · '}
+                  <span className="tabular-nums">{selectedTable.columns.length} columns</span>
+                  {' · '}
+                  <span className="tabular-nums">{selectedTable.indexes.length} indexes</span>
+                </span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                  Zoom, pan &amp; drag enabled
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Capabilities & Database Concepts */}
+      <section id="capabilities" className="max-w-6xl mx-auto px-6 py-16 lg:py-20 border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-2xl mb-12">
+          <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 mb-2">
+            Supported Relational Modeling Concepts
+          </p>
+          <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">
+            Built for rigorous entity-relationship engineering
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            Every constraint, index, cardinality edge, and naming standard translates deterministically between visual diagrams and dialect-accurate SQL DDL.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">
+          {[
+            {
+              num: '01.',
+              title: 'Visual ER Modeling & Cardinality',
+              desc: 'Author tables, columns, primary keys, foreign keys, unique constraints, defaults, and 1:1, 1:N, and M:N relationship lines with undo/redo history.',
+            },
+            {
+              num: '02.',
+              title: 'Multi-Dialect DDL Synthesis',
+              desc: 'Compile schema models to PostgreSQL, MySQL, SQLite, or SQL Server scripts with CREATE TABLE, ALTER TABLE, DROP TABLE, and index definitions.',
+            },
+            {
+              num: '03.',
+              title: 'Schema Diff & Version Snapshots',
+              desc: 'Capture immutable version checkpoints, compare any two revisions side-by-side, and emit ALTER/CREATE/DROP migration scripts automatically.',
+            },
+            {
+              num: '04.',
+              title: '1NF–3NF Normalization Analyzer',
+              desc: 'Detect missing primary keys, repeating column groups, composite-key risks, and transitive dependencies with guided interactive normalization lessons.',
+            },
+            {
+              num: '05.',
+              title: 'Naming Convention Governance',
+              desc: 'Enforce snake_case, camelCase, PascalCase, primary/foreign key patterns, and index prefixes across every table with one-click automated fixes.',
+            },
+            {
+              num: '06.',
+              title: 'SQL Import, Docs & Sample Seeds',
+              desc: 'Parse existing .sql DDL files onto the canvas, export Markdown/CSV data dictionaries, and synthesize referentially consistent sample INSERT datasets.',
+            },
+          ].map((item) => (
+            <div key={item.num} className="pt-4 border-t border-slate-200 dark:border-slate-800">
+              <p className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-2">
+                {item.num}
+              </p>
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-2">
+                {item.title}
+              </h3>
+              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                {item.desc}
+              </p>
+            </div>
+          ))}
+        </div>
