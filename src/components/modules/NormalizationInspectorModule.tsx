@@ -108,3 +108,114 @@ export function NormalizationInspectorModule({
             }`}
           >
             <Link2 className="w-3.5 h-3.5" />
+            Relationship Inspector ({relationships.length})
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {tab === 'normalization' ? (
+          <>
+            {/* Live Audit of Current Schema */}
+            <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Active Schema Normalization Audit (1NF – 3NF)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Evaluates primary keys, repeating column groups, composite keys, M:N edges, and transitive foreign-attribute heuristics.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {findings.map((f) => (
+                  <div
+                    key={f.id}
+                    className={`p-4 rounded-lg border text-xs ${
+                      f.severity === 'pass'
+                        ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30'
+                        : 'border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/30'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+                        {f.severity === 'pass' ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4 text-amber-600" />
+                        )}
+                        <span>{f.normalForm}</span>
+                        <span className="text-slate-400">·</span>
+                        <span className="font-mono">{f.tableName}</span>
+                        <span className="text-slate-400">·</span>
+                        <span>{f.title}</span>
+                      </div>
+                    </div>
+                    <p className="text-slate-700 dark:text-slate-300 mb-1.5">{f.explanation}</p>
+                    <p className="text-emerald-800 dark:text-emerald-300 font-medium">
+                      Recommendation: {f.recommendation}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Interactive 1NF -> 2NF -> 3NF Learning Lab */}
+            <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Interactive Normalization Workshop: 0NF → 3NF
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Step through each normal form to see how an unnormalized order sheet decomposes into a clean relational model.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+                {LESSON_STAGES.map((stage, idx) => (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    onClick={() => setLessonIdx(idx)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+                      lessonIdx === idx
+                        ? 'bg-emerald-600 text-white'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    }`}
+                  >
+                    {stage.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">
+                    {currentLesson.label}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">{currentLesson.summary}</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {currentLesson.tables.map((tbl) => (
+                    <div
+                      key={tbl.name}
+                      className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden"
+                    >
+                      <div className="px-3 py-1.5 bg-slate-900 text-white font-mono text-xs font-semibold">
+                        {tbl.name}
+                      </div>
+                      <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-[11px] font-mono">
+                        {tbl.columns.map((c) => (
+                          <li key={c} className="px-3 py-1 text-slate-700 dark:text-slate-300">
+                            {c}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  Diagnostic: {currentLesson.issue}
+                </p>
