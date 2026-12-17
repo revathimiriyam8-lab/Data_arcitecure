@@ -657,3 +657,168 @@ export function StudioPage({ projectId, onBackDashboard }: StudioPageProps) {
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
+            aria-label="Open studio navigation"
+            className="lg:hidden p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onBackDashboard}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-slate-300 hover:text-white hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Projects</span>
+          </button>
+
+          <span className="text-slate-700 hidden sm:inline">/</span>
+
+          <input
+            type="text"
+            aria-label="Project title"
+            value={project.name}
+            onChange={(e) => persistProject({ ...project, name: e.target.value })}
+            onBlur={() => {
+              if (!project.name.trim()) persistProject({ ...project, name: 'Untitled Schema' });
+            }}
+            className="bg-transparent text-sm font-semibold text-white border-b border-transparent hover:border-slate-700 focus:border-emerald-500 focus:outline-none px-1 py-0.5 truncate max-w-36 sm:max-w-56"
+          />
+
+          <select
+            aria-label="Target SQL Dialect"
+            value={project.dialect}
+            onChange={(e) => persistProject({ ...project, dialect: e.target.value as SqlDialect })}
+            className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-xs font-mono text-emerald-300"
+          >
+            <option value="postgresql">PostgreSQL</option>
+            <option value="mysql">MySQL 8</option>
+            <option value="sqlite">SQLite</option>
+            <option value="sqlserver">SQL Server</option>
+          </select>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {statusToast && (
+            <span className="hidden xl:inline-block px-2.5 py-1 rounded bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs mr-1">
+              {statusToast}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={past.length === 0}
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo"
+            className="p-1.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+          >
+            <Undo2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={future.length === 0}
+            title="Redo (Ctrl+Y)"
+            aria-label="Redo"
+            className="p-1.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+          >
+            <Redo2 className="w-4 h-4" />
+          </button>
+
+          <span className="w-px h-5 bg-slate-800 mx-0.5 hidden sm:inline-block" />
+
+          <button
+            type="button"
+            onClick={() =>
+              handleSaveVersion(
+                `v1.${project.versions.length}.0`,
+                `Quick snapshot (${project.tables.length} tables)`
+              )
+            }
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 whitespace-nowrap cursor-pointer"
+          >
+            <Save className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">Snapshot</span>
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".sql,.json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 whitespace-nowrap cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Import</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'schema';
+              handleRecordExport(`${slug}.json`, JSON.stringify(project, null, 2), 'JSON');
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 whitespace-nowrap cursor-pointer"
+          >
+            <FileJson className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden md:inline">Export JSON</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'schema';
+              const ddl = generateDDL(project.tables, project.relationships, {
+                ...DEFAULT_SQL_OPTIONS,
+                dialect: project.dialect,
+              });
+              handleRecordExport(`${slug}.${project.dialect}.sql`, ddl, 'SQL', project.dialect);
+            }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white whitespace-nowrap cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Export SQL</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveView('sql')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-mono whitespace-nowrap cursor-pointer ${
+              errorCount > 0
+                ? 'bg-rose-950/70 text-rose-300 border border-rose-800'
+                : 'bg-slate-800 text-emerald-300'
+            }`}
+          >
+            {errorCount > 0 ? <AlertCircle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+            <span className="tabular-nums">{validationIssues.length}</span>
+          </button>
+
+          {activeView === 'diagram' && (
+            <button
+              type="button"
+              onClick={() => setMobileInspectorOpen(true)}
+              aria-label="Open properties inspector"
+              className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">Inspector</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </div>
+      </header>
+
