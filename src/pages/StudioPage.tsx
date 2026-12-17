@@ -492,3 +492,168 @@ export function StudioPage({ projectId, onBackDashboard }: StudioPageProps) {
       id: generateId('ver'),
       label,
       note,
+      createdAt: new Date().toISOString(),
+      tables: structuredClone(project.tables),
+      relationships: structuredClone(project.relationships),
+    };
+    const next = { ...project, versions: [version, ...project.versions] };
+    await persistProject(next);
+    await logActivity({
+      userId: user.id,
+      projectId: project.id,
+      projectName: project.name,
+      action: 'Saved version snapshot',
+      detail: `${label} (${project.tables.length} tables)`,
+    });
+    showToast(`Saved version ${label}`);
+  };
+
+  const handleRestoreVersion = (version: SchemaVersion) => {
+    commitSchemaChange(() => ({
+      tables: structuredClone(version.tables),
+      relationships: structuredClone(version.relationships),
+    }));
+    showToast(`Restored ${version.label}`);
+  };
+
+  const handleApplyNamingFix = (violations: NamingViolation[]) => {
+    commitSchemaChange((tables, rels) => {
+      let nextTables = tables;
+      for (const v of violations) {
+        if (v.targetType === 'table') {
+          nextTables = nextTables.map((t) => (t.id === v.tableId ? { ...t, name: v.suggestedName } : t));
+        } else if (v.targetType === 'column' && v.columnId) {
+          nextTables = nextTables.map((t) =>
+            t.id === v.tableId
+              ? {
+                  ...t,
+                  columns: t.columns.map((c) =>
+                    c.id === v.columnId ? { ...c, name: v.suggestedName } : c
+                  ),
+                }
+              : t
+          );
+        } else if (v.targetType === 'index' && v.indexId) {
+          nextTables = nextTables.map((t) =>
+            t.id === v.tableId
+              ? {
+                  ...t,
+                  indexes: t.indexes.map((i) =>
+                    i.id === v.indexId ? { ...i, name: v.suggestedName } : i
+                  ),
+                }
+              : t
+          );
+        }
+      }
+      return { tables: nextTables, relationships: rels };
+    });
+    showToast(`Applied ${violations.length} naming fix${violations.length === 1 ? '' : 'es'}`);
+  };
+
+  const handleRecordExport = async (
+    fileName: string,
+    content: string,
+    format: 'SQL' | 'JSON' | 'Markdown' | 'CSV' | 'HTML',
+    dialectOverride?: SqlDialect
+  ) => {
+    triggerFileDownload(fileName, content);
+    if (project && user) {
+      await logExport({
+        userId: user.id,
+        projectId: project.id,
+        projectName: project.name,
+        format,
+        dialect: format === 'SQL' ? dialectOverride || project.dialect : 'N/A',
+        sizeBytes: new Blob([content]).size,
+        contentPreview: content.slice(0, 180),
+        fullContent: content,
+        fileName,
+      });
+      await logActivity({
+        userId: user.id,
+        projectId: project.id,
+        projectName: project.name,
+        action: `Exported ${format}`,
+        detail: fileName,
+      });
+    }
+    showToast(`Downloaded ${fileName}`);
+  };
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !project || !user) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = String(reader.result || '');
+      try {
+        if (file.name.toLowerCase().endsWith('.json')) {
+          const imported = parseImportedProjectJson(content, user.id);
+          commitSchemaChange(() => ({
+            tables: imported.tables,
+            relationships: imported.relationships,
+          }));
+          showToast(`Imported ${imported.tables.length} tables from JSON`);
+        } else {
+          const parsed = parseSqlDDL(content);
+          if (parsed.tables.length === 0) {
+            showToast('No CREATE TABLE statements found in SQL file.');
+            return;
+          }
+          commitSchemaChange(() => ({
+            tables: parsed.tables,
+            relationships: parsed.relationships,
+          }));
+          showToast(`Parsed ${parsed.tables.length} tables from SQL`);
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Failed to parse imported file.');
+      }
+    };
+    reader.onerror = () => {
+      showToast(`Unable to read "${file.name}".`);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  if (loading) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-slate-950 text-slate-300 text-sm">
+        Loading studio workspace...
+      </div>
+    );
+  }
+
+  if (!project) {
+    return (
+      <div className="h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 p-6 text-center">
+        <p className="text-base font-semibold mb-1">{loadError || 'Schema project not found'}</p>
+        <p className="text-xs text-slate-500 mb-4">
+          Verify the project exists in your current browser workspace.
+        </p>
+        <button
+          type="button"
+          onClick={onBackDashboard}
+          className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-medium cursor-pointer"
+        >
+          Return to Dashboard
+        </button>
+      </div>
+    );
+  }
+
+  const filteredTables = project.tables.filter((t) =>
+    t.name.toLowerCase().includes(sidebarSearch.trim().toLowerCase())
+  );
+  const errorCount = validationIssues.filter((i) => i.severity === 'error').length;
+
+  return (
+    <div className="h-screen flex flex-col bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 overflow-hidden">
+      {/* Top IDE Toolbar */}
+      <header className="min-h-13 shrink-0 px-3 py-1.5 border-b border-slate-800 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
